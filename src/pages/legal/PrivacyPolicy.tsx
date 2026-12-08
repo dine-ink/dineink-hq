@@ -28,7 +28,7 @@ export default function PrivacyPolicy() {
       <main className="pt-24">
         {/* Hero */}
         <div className="mx-auto max-w-7xl px-6 pb-12 pt-12 text-center lg:px-8">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+          <div className="inline-flex items-center gap-1.5 border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
             <ShieldCheckIcon className="h-4 w-4" />
             Legal
           </div>
@@ -48,7 +48,7 @@ export default function PrivacyPolicy() {
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
             {/* Table of contents */}
             <div className="lg:col-span-1">
-              <div className="sticky top-24 rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="sticky top-24 border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
                   On this page
                 </h2>
@@ -68,7 +68,7 @@ export default function PrivacyPolicy() {
 
             {/* Policy body */}
             <div className="lg:col-span-3">
-              <div className="space-y-10 rounded-[32px] border border-slate-200 bg-white p-8 shadow-xl sm:p-12">
+              <div className="space-y-10 border border-slate-200 bg-white p-8 shadow-xl sm:p-12">
                 <section id="introduction" className="scroll-mt-28">
                   <h2 className="text-2xl font-bold text-slate-900">
                     1. Introduction

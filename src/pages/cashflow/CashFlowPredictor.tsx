@@ -18,6 +18,7 @@ import {
   useGetCashProjectionQuery,
   useGetCashInflowDailyQuery,
 } from "@/store/api/operationsApi";
+import { SegmentButton, Segmented } from "@/components/common/dashboardUi";
 import {
   PageContainer,
   PageHeader,
@@ -30,6 +31,7 @@ import {
   type DataTableColumn,
   type MetricStatus,
 } from "@/design";
+import { compactNumber } from "@/utils/chartFormatters";
 
 type Horizon = "week" | "month" | "quarter";
 
@@ -90,8 +92,17 @@ const formatDate = (value: string | null | undefined): string => {
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 };
 
+
 // The breakdown arrays' item shape isn't documented precisely — normalize
 // whatever comes back (id/label/amount/dueDate under any of several likely
+/** Date axis ticks: "4 Sep". An unparseable value is passed through as-is. */
+const shortDate = (value: string): string => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? value
+    : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+};
+
 // key names) into one consistent row shape for the tables below.
 function normalizeDueItem(item: unknown, idx: number, kind: "vendor" | "emi"): DueRow {
   const o = (item ?? {}) as Record<string, unknown>;
@@ -176,8 +187,22 @@ export default function CashFlowPredictor() {
 
   const dueColumns: DataTableColumn<DueRow>[] = [
     { key: "label", header: "Description", render: (r) => <span className="font-semibold text-gray-900">{r.label}</span> },
-    { key: "amount", header: "Amount", render: (r) => <span className="font-bold text-gray-900">{formatCurrency(r.amount)}</span> },
-    { key: "dueDate", header: "Due Date", render: (r) => <span className="text-gray-500">{formatDate(r.dueDate)}</span> },
+    {
+      key: "amount",
+      header: "Amount",
+      // Money reads down a right-aligned column with fixed-width digits. It was
+      // left-aligned, which made a list of dues impossible to scan or total.
+      headerClassName: "text-right",
+      className: "text-right",
+      render: (r) => <span className="font-bold tabular-nums text-gray-900">{formatCurrency(r.amount)}</span>,
+    },
+    {
+      key: "dueDate",
+      header: "Due Date",
+      className: "text-right",
+      headerClassName: "text-right",
+      render: (r) => <span className="tabular-nums text-gray-500">{formatDate(r.dueDate)}</span>,
+    },
   ];
 
   return (
@@ -187,27 +212,22 @@ export default function CashFlowPredictor() {
         title="Cash Flow Predictor"
         subtitle="Projects upcoming cash inflow against outflow — vendor dues, payroll, GST, and EMI — for the selected horizon"
         actions={
-          <div className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white p-1">
+          <Segmented>
             {HORIZONS.map((h) => (
-              <button
+              <SegmentButton
                 key={h.key}
-                type="button"
+                active={horizon === h.key}
                 onClick={() => setHorizon(h.key)}
-                className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-all duration-200 ${
-                  horizon === h.key
-                    ? "bg-primary-600 text-white shadow-sm"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
               >
                 {h.label}
-              </button>
+              </SegmentButton>
             ))}
-          </div>
+          </Segmented>
         }
       />
 
       {projection && (
-        <p className="text-[11px] text-gray-400">
+        <p className="text-[11px] tabular-nums text-gray-500">
           {formatDate(projection.fromDate)} → {formatDate(projection.toDate)}
           {projectionLoading && " · updating…"}
         </p>
@@ -221,7 +241,7 @@ export default function CashFlowPredictor() {
       )}
 
       {/* TOP KPIs */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
         <MetricCard label="Projected Inflow" value={formatCurrency(inflow)} sub={`over the next ${horizon}`} status="success" />
         <MetricCard label="Total Projected Outflow" value={formatCurrency(outflow.total)} sub="vendor dues + payroll + GST + EMI" status="warning" />
         <MetricCard
@@ -233,7 +253,7 @@ export default function CashFlowPredictor() {
       </div>
 
       {/* OUTFLOW BREAKDOWN */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         <MetricCard label="Vendor Dues" value={formatCurrency(outflow.vendorDues)} sub="pending vendor invoices" status="neutral" />
         <MetricCard label="Payroll" value={formatCurrency(outflow.payroll)} sub="staff salaries due" status="neutral" />
         <MetricCard label="GST" value={formatCurrency(outflow.gst)} sub="tax liability due" status="neutral" />
@@ -241,15 +261,15 @@ export default function CashFlowPredictor() {
       </div>
 
       {/* CHARTS */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         <ChartCard title="Inflow vs Outflow" subtitle={`Projected totals for the selected ${horizon}`}>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={comparisonData}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={colors.neutral[100]} />
               <XAxis dataKey="name" tick={TICK} axisLine={false} tickLine={false} />
-              <YAxis tick={TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
               <Tooltip formatter={tooltipFormatter((v) => formatCurrency(v))} />
-              <Bar dataKey="value" name="Amount" radius={[4, 4, 0, 0]}>
+              <Bar dataKey="value" name="Amount" >
                 {comparisonData.map((entry) => (
                   <Cell key={entry.name} fill={entry.fill} />
                 ))}
@@ -265,8 +285,8 @@ export default function CashFlowPredictor() {
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={dailyInflow}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={colors.neutral[100]} />
-                <XAxis dataKey="date" tick={TICK} axisLine={false} tickLine={false} interval={4} />
-                <YAxis tick={TICK} axisLine={false} tickLine={false} />
+                <XAxis dataKey="date" tick={TICK} axisLine={false} tickLine={false} interval={4} tickFormatter={shortDate} />
+                <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
                 <Tooltip
                   formatter={tooltipFormatter((v, name) => (name === "Revenue" ? formatCurrency(v) : v))}
                   labelFormatter={(v) => formatDate(v as string)}
@@ -290,7 +310,7 @@ export default function CashFlowPredictor() {
       </div>
 
       {/* DUE TABLES */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         <ChartCard title="Upcoming Vendor Payments Due" subtitle="Vendor invoices due within the selected horizon" bodyClassName="p-0">
           <DataTable
             columns={dueColumns}

@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { useGetInventoryForecastQuery } from "@/store/api/forecastApi";
 import { useAppSelector } from "@/store";
 import { DataTable, StatusChip, type DataTableColumn } from "@/design";
-import { MODEL_OPTIONS } from "./forecastCategories";
+import { Panel } from "@/components/common/dashboardUi";
+import { ArchiveBoxIcon } from "@heroicons/react/24/outline";
 
 interface InventoryItem {
   ingredientName?: string;
@@ -50,12 +50,15 @@ const columns: DataTableColumn<InventoryItem>[] = [
   },
 ];
 
-export default function InventoryForecastTab() {
+export default function InventoryForecastTab({
+  scope,
+  model,
+}: {
+  scope: "branch" | "restaurant";
+  model: string;
+}) {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
-
-  const [scope, setScope] = useState<"branch" | "restaurant">("branch");
-  const [model, setModel] = useState("HISTORICAL_TREND");
 
   const {
     data,
@@ -74,32 +77,7 @@ export default function InventoryForecastTab() {
   const items: InventoryItem[] = data ?? [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="text-[16px] font-bold text-gray-900">Inventory Forecast — Stockout Risk</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-            <button
-              type="button"
-              onClick={() => setScope("branch")}
-              className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "branch" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
-            >
-              {selectedBranch?.name || "This Branch"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("restaurant")}
-              className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "restaurant" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
-            >
-              Entire Restaurant
-            </button>
-          </div>
-          <select value={model} onChange={(e) => setModel(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-            {MODEL_OPTIONS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-          </select>
-        </div>
-      </div>
-
+    <Panel title="Inventory Forecast — Stockout Risk" icon={ArchiveBoxIcon}>
       <DataTable
         columns={columns}
         rows={items} pageSize={10} rowNoun="ingredients"
@@ -109,6 +87,6 @@ export default function InventoryForecastTab() {
         emptyTitle="No inventory forecast available"
         emptyDescription="There isn't enough historical consumption data yet to project ingredient stockouts."
       />
-    </div>
+    </Panel>
   );
 }

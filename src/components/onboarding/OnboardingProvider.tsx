@@ -8,11 +8,11 @@ import { notifySuccess } from "@/utils/notify";
 import {
   GUIDE_ROLES,
   computeProgress,
-  pathOf,
+  locationMatchesTask,
   type Progress,
-  type Quest,
-  type QuestStatus,
-} from "./quests";
+  type Task,
+  type TaskStatus,
+} from "./tasks";
 import {
   DEFAULT_ONBOARDING_STATE,
   readOnboardingState,
@@ -21,8 +21,8 @@ import {
 } from "./onboardingStorage";
 import { useOnboardingSignals } from "./useOnboardingSignals";
 
-/** The URL parameter that names the quest being followed on the current page. */
-export const QUEST_PARAM = "quest";
+/** The URL parameter that names the task being followed on the current page. */
+export const TASK_PARAM = "task";
 
 export interface OnboardingContextValue {
   progress: Progress;
@@ -41,11 +41,13 @@ export interface OnboardingContextValue {
   replayTour: () => void;
   hideGuide: () => void;
   showGuide: () => void;
-  /** The quest named by `?quest=` on the current page, if any. */
-  activeQuest: QuestStatus | null;
-  /** Navigate to a quest's page with the coachmark showing its steps. */
-  goToQuest: (quest: Quest) => void;
-  clearActiveQuest: () => void;
+  /** The task named by `?task=` on the current page, if any. */
+  activeTask: TaskStatus | null;
+  /** Navigate to a task's page with the coachmark showing its steps. */
+  goToTask: (task: Task) => void;
+  clearActiveTask: () => void;
+  /** A lesson task's question was answered correctly. */
+  completeLesson: (taskId: string) => void;
 }
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
@@ -59,13 +61,13 @@ export function useOnboarding(): OnboardingContextValue | null {
   return useContext(OnboardingContext);
 }
 
-/** How many quest toasts fire at once before they collapse into one summary. */
+/** How many task toasts fire at once before they collapse into one summary. */
 const MAX_INDIVIDUAL_TOASTS = 3;
 
 /**
- * Owns the guide's state for the authenticated shell: which quests are done
+ * Owns the guide's state for the authenticated shell: which tasks are done
  * (derived live from the data), what has been celebrated, whether the tour is
- * due, and which quest the current page is walking through.
+ * due, and which task the current page is walking through.
  *
  * Mounted once by DashboardLayout so the launcher in the header, the drawer,
  * the coachmark above the page and the Dashboard's card all read one source.
@@ -95,7 +97,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   }, [userId, loadedFor]);
 
   // Persist every change. Cheap, and it keeps the record honest if the tab is
-  // closed mid-way through a quest.
+  // closed mid-way through a task.
   useEffect(() => {
     if (loadedFor === userId) writeOnboardingState(userId, state);
   }, [state, userId, loadedFor]);
@@ -109,33 +111,34 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   });
 
   const progress = useMemo(
-    () => computeProgress(signals, state.visited, role),
-    [signals, state.visited, role],
+    () => computeProgress(signals, { visited: state.visited, learned: state.learned }, role),
+    [signals, state.visited, state.learned, role],
   );
 
   const hasRestaurant = signals.branchCount !== null && signals.branchCount > 0;
   const visible = enabled && hasRestaurant;
 
-  // ── Visit quests tick when their page is opened ─────────────────────────
+  // ── Visit tasks tick when their page (and tab, if named) is opened ─────
+  const currentTab = searchParams.get("tab");
   useEffect(() => {
     if (!visible) return;
-    const hit = progress.quests.find(
-      (q) => q.kind === "visit" && !q.done && pathOf(q.href) === location.pathname,
+    const hits = progress.tasks.filter(
+      (q) => q.kind === "visit" && !q.done && locationMatchesTask(q, location.pathname, currentTab),
     );
-    if (hit) {
-      setState((prev) =>
-        prev.visited.includes(hit.id) ? prev : { ...prev, visited: [...prev.visited, hit.id] },
-      );
-    }
-  }, [location.pathname, progress.quests, visible]);
+    if (hits.length === 0) return;
+    setState((prev) => {
+      const fresh = hits.map((q) => q.id).filter((id) => !prev.visited.includes(id));
+      return fresh.length ? { ...prev, visited: [...prev.visited, ...fresh] } : prev;
+    });
+  }, [location.pathname, currentTab, progress.tasks, visible]);
 
   // ── Celebrations ────────────────────────────────────────────────────────
-  // Keyed on the *set* of done quests and complete levels, so this runs when
+  // Keyed on the *set* of done tasks and complete chapters, so this runs when
   // something changes and not on every render that rebuilds the arrays.
-  const doneIds = progress.quests.filter((q) => q.done === true).map((q) => q.id);
+  const doneIds = progress.tasks.filter((q) => q.done === true).map((q) => q.id);
   const doneKey = doneIds.join("|");
-  const completeLevelIds = progress.levels.filter((l) => l.complete).map((l) => l.id);
-  const levelKey = completeLevelIds.join("|");
+  const completeChapterIds = progress.chapters.filter((l) => l.complete).map((l) => l.id);
+  const chapterKey = completeChapterIds.join("|");
 
   useEffect(() => {
     if (!visible || !progress.ready) return;
@@ -147,42 +150,42 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         ...prev,
         seeded: true,
         celebrated: Array.from(new Set([...prev.celebrated, ...doneIds])),
-        celebratedLevels: Array.from(new Set([...prev.celebratedLevels, ...completeLevelIds])),
+        celebratedChapters: Array.from(new Set([...prev.celebratedChapters, ...completeChapterIds])),
       }));
       return;
     }
 
-    const newQuests = progress.quests.filter(
+    const newTasks = progress.tasks.filter(
       (q) => q.done === true && !state.celebrated.includes(q.id),
     );
-    const newLevels = progress.levels.filter(
-      (l) => l.complete && !state.celebratedLevels.includes(l.id),
+    const newChapters = progress.chapters.filter(
+      (l) => l.complete && !state.celebratedChapters.includes(l.id),
     );
-    if (newQuests.length === 0 && newLevels.length === 0) return;
+    if (newTasks.length === 0 && newChapters.length === 0) return;
 
-    if (newQuests.length > MAX_INDIVIDUAL_TOASTS) {
-      const xp = newQuests.reduce((sum, q) => sum + q.xp, 0);
-      notifySuccess(`${newQuests.length} quests complete — +${xp} XP`);
+    if (newTasks.length > MAX_INDIVIDUAL_TOASTS) {
+      const points = newTasks.reduce((sum, q) => sum + q.points, 0);
+      notifySuccess(`${newTasks.length} tasks complete — +${points} pts`);
     } else {
-      newQuests.forEach((q) => notifySuccess(`Quest complete: ${q.title} — +${q.xp} XP`));
+      newTasks.forEach((q) => notifySuccess(`Task complete: ${q.title} — +${q.points} pts`));
     }
-    newLevels.forEach((l) =>
+    newChapters.forEach((l) =>
       notifySuccess(
         progress.allComplete
-          ? `Every quest done — final rank: ${progress.rank}`
-          : `Level ${l.id} complete — new rank: ${l.rank}`,
+          ? `Every task done — final badge: ${progress.badge}`
+          : `Chapter ${l.id} complete — new badge: ${l.badge}`,
       ),
     );
 
     setState((prev) => ({
       ...prev,
-      celebrated: Array.from(new Set([...prev.celebrated, ...newQuests.map((q) => q.id)])),
-      celebratedLevels: Array.from(
-        new Set([...prev.celebratedLevels, ...newLevels.map((l) => l.id)]),
+      celebrated: Array.from(new Set([...prev.celebrated, ...newTasks.map((q) => q.id)])),
+      celebratedChapters: Array.from(
+        new Set([...prev.celebratedChapters, ...newChapters.map((l) => l.id)]),
       ),
     }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- doneKey/levelKey stand in for the arrays they summarise
-  }, [visible, progress.ready, doneKey, levelKey, state.seeded]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- doneKey/chapterKey stand in for the arrays they summarise
+  }, [visible, progress.ready, doneKey, chapterKey, state.seeded]);
 
   // ── Actions ─────────────────────────────────────────────────────────────
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
@@ -208,25 +211,31 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setDrawerOpen(true);
   }, []);
 
-  const goToQuest = useCallback(
-    (quest: Quest) => {
+  const goToTask = useCallback(
+    (task: Task) => {
       setDrawerOpen(false);
-      const joiner = quest.href.includes("?") ? "&" : "?";
-      navigate(`${quest.href}${joiner}${QUEST_PARAM}=${encodeURIComponent(quest.id)}`);
+      const joiner = task.href.includes("?") ? "&" : "?";
+      navigate(`${task.href}${joiner}${TASK_PARAM}=${encodeURIComponent(task.id)}`);
     },
     [navigate],
   );
 
-  const clearActiveQuest = useCallback(() => {
+  const completeLesson = useCallback((taskId: string) => {
+    setState((prev) =>
+      prev.learned.includes(taskId) ? prev : { ...prev, learned: [...prev.learned, taskId] },
+    );
+  }, []);
+
+  const clearActiveTask = useCallback(() => {
     const next = new URLSearchParams(searchParams);
-    next.delete(QUEST_PARAM);
+    next.delete(TASK_PARAM);
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const activeQuestId = searchParams.get(QUEST_PARAM);
-  const activeQuest = useMemo(
-    () => (visible ? (progress.quests.find((q) => q.id === activeQuestId) ?? null) : null),
-    [visible, progress.quests, activeQuestId],
+  const activeTaskId = searchParams.get(TASK_PARAM);
+  const activeTask = useMemo(
+    () => (visible ? (progress.tasks.find((q) => q.id === activeTaskId) ?? null) : null),
+    [visible, progress.tasks, activeTaskId],
   );
 
   const showWelcome = visible && (!state.welcomed || tourReplay);
@@ -244,9 +253,10 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       replayTour,
       hideGuide,
       showGuide,
-      activeQuest,
-      goToQuest,
-      clearActiveQuest,
+      activeTask,
+      goToTask,
+      clearActiveTask,
+      completeLesson,
     }),
     [
       progress,
@@ -260,9 +270,10 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       replayTour,
       hideGuide,
       showGuide,
-      activeQuest,
-      goToQuest,
-      clearActiveQuest,
+      activeTask,
+      goToTask,
+      clearActiveTask,
+      completeLesson,
     ],
   );
 

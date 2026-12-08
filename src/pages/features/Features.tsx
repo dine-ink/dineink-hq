@@ -307,7 +307,7 @@ export default function Features() {
           </svg>
           <div className="mx-auto max-w-7xl px-6 py-28 sm:py-36 lg:px-8">
             <div className="mx-auto max-w-3xl text-center">
-              <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+              <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
                 29 modules · 98 analytical views · 50 named reports
               </div>
               <h1 className="mt-6 text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl">
@@ -358,7 +358,7 @@ export default function Features() {
         {/* Layer 2 — close the books */}
         <section className="mt-32">
           <div className="mx-auto max-w-7xl sm:px-6 lg:px-8">
-            <div className="relative isolate overflow-hidden bg-[#b10000] px-6 py-24 shadow-2xl sm:rounded-[32px] sm:px-10 lg:px-16">
+            <div className="relative isolate overflow-hidden bg-[#b10000] px-6 py-24 shadow-2xl sm:px-10 lg:px-16">
               <div className="mx-auto max-w-3xl text-center">
                 <h2 className="text-base font-semibold text-red-200">
                   Layer two
@@ -408,7 +408,7 @@ export default function Features() {
         {/* Capability comparison — no competitor named on purpose */}
         <section className="mx-auto mt-32 max-w-7xl px-6 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+            <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
               Where nobody else competes
             </div>
             <h2 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
@@ -468,7 +468,7 @@ export default function Features() {
         {/* Built for India */}
         <section className="mx-auto mt-32 max-w-7xl px-6 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+            <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
               Built for India
             </div>
             <h2 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
@@ -494,7 +494,7 @@ export default function Features() {
 
         {/* DineInk DOT */}
         <section className="mx-auto mt-32 max-w-7xl px-6 lg:px-8">
-          <div className="overflow-hidden rounded-[32px] border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-hidden border border-slate-200 bg-white shadow-sm">
             <div className="grid grid-cols-1 lg:grid-cols-2">
               <div className="bg-gradient-to-br from-red-50 via-white to-rose-50 p-10 lg:p-14">
                 <div className="inline-flex rounded-2xl bg-[#b10000] p-3.5 text-white">
@@ -510,7 +510,7 @@ export default function Features() {
                   <h2 className="text-4xl font-bold tracking-tight text-slate-900">
                     DineInk DOT
                   </h2>
-                  <span className="rounded-full border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-[#b10000]">
+                  <span className="border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-[#b10000]">
                     Launching soon
                   </span>
                 </div>
@@ -561,7 +561,7 @@ export default function Features() {
 
         {/* CTA */}
         <section className="mx-auto mt-32 max-w-7xl px-6 pb-24 lg:px-8">
-          <div className="rounded-[32px] bg-[#b10000] px-8 py-16 text-center shadow-2xl">
+          <div className="bg-[#b10000] px-8 py-16 text-center shadow-2xl">
             <h2 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">
               From a single cart to a twenty-outlet chain
             </h2>

@@ -46,9 +46,9 @@ interface ProfitLossTabProps {
 
 export default function ProfitLossTab({ fin, totalRevenue, totalDiscount, totalCGST, totalSGST, totalGST, totalServiceCharge, totalExpenses, netProfit, profitMargin, paidBills, dailyData, expenseByType, orderTypePieData, expenses }: ProfitLossTabProps) {
   return (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {/* TOP KPIs */}
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
               {[
                 {
                   label: "Total Revenue",
@@ -81,27 +81,33 @@ export default function ProfitLossTab({ fin, totalRevenue, totalDiscount, totalC
                   badge: `${profitMargin}%`,
                 },
               ].map((item) => (
+                /* White ground with the figure carrying the colour — a tinted
+                   fill per card made four neutral KPIs read as four alerts.
+                   `data-kpi` is the handle Report.test.tsx uses to find a card;
+                   it used to reach for `.rounded-xl`, which a styling change
+                   could quietly break. */
                 <div
                   key={item.label}
-                  className={`rounded-xl border p-4 ${item.color === "emerald" ? "border-emerald-100 bg-emerald-50/60" : item.color === "red" ? "border-red-100 bg-red-50/60" : "border-blue-100 bg-blue-50/60"}`}
+                  data-kpi={item.label}
+                  className="border border-gray-200 bg-white px-2.5 py-2"
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                     {item.label}
                   </p>
                   <p
-                    className={`mt-2 text-[22px] font-bold tracking-tight ${item.color === "emerald" ? "text-emerald-700" : item.color === "red" ? "text-red-700" : "text-blue-700"}`}
+                    className={`mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums ${item.color === "emerald" ? "text-emerald-700" : item.color === "red" ? "text-red-700" : "text-blue-700"}`}
                   >
                     {item.value}
                   </p>
-                  <p className="mt-1 text-[11px] text-gray-500">{item.sub}</p>
+                  <p className="text-[10px] text-gray-500">{item.sub}</p>
                 </div>
               ))}
             </div>
 
             {/* P&L TABLE */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Income & Expenditure Statement
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -275,10 +281,10 @@ export default function ProfitLossTab({ fin, totalRevenue, totalDiscount, totalC
             </div>
 
             {/* REVENUE TREND CHART */}
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-              <div className="xl:col-span-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-3">
+              <div className="xl:col-span-2 overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Daily Revenue vs Expenses
                   </h3>
                 </div>
@@ -349,9 +355,9 @@ export default function ProfitLossTab({ fin, totalRevenue, totalDiscount, totalC
                   )}
                 </div>
               </div>
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Order Type Mix
                   </h3>
                 </div>

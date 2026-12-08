@@ -2,12 +2,9 @@ import {
   ArrowTrendingDownIcon,
   ArrowTrendingUpIcon,
   ChartBarIcon,
-  ClockIcon,
-  CurrencyRupeeIcon,
   MinusIcon,
-  ShoppingBagIcon,
-  UsersIcon,
 } from "@heroicons/react/24/outline";
+import { Panel } from "@/components/common/dashboardUi";
 
 type RatioRow = {
   key: string;
@@ -30,6 +27,24 @@ type Props = {
   ratios?: RatioRow[];
   /** Drill-down — navigates to the full Financial Statements view when a finance-engine-backed card is clicked. */
   onDrillDown?: () => void;
+};
+
+/**
+ * One cell of the KPI strip.
+ *
+ * Declared rather than inferred from the array literal: only two of the six
+ * carry a ratio row, so the inferred union made every `stat.ratio` read an
+ * error and the file papered over it with `(stat as any)` at each use.
+ */
+type StatCell = {
+  name: string;
+  value: string | number;
+  sub: string;
+  /** Colour is a signal here, not decoration — see `tone` on the EBITDA cell. */
+  tone: string;
+  ratio?: RatioRow;
+  higherIsBetter?: boolean;
+  clickable?: boolean;
 };
 
 const TrendIcon = ({
@@ -63,15 +78,19 @@ export default function AnalyticsOverview({
     return isGood ? "text-emerald-600" : "text-red-500";
   };
 
-  const stats = [
+  /**
+   * Every figure reads in plain gray-900. The per-tile icon chip and the
+   * coloured accent bar that used to sit on each cell picked their colour off
+   * the tile's *name* — red for Revenue, blue for Orders — so the six colours
+   * on screen said nothing about the six numbers under them. The one cell that
+   * has something to signal is EBITDA, and it signals it in the figure itself.
+   */
+  const stats: StatCell[] = [
     {
       name: "Revenue",
       value: `₹${Math.round(revenue ?? analytics?.totalRevenue ?? 0).toLocaleString("en-IN")}`,
-      icon: CurrencyRupeeIcon,
-      accent: "bg-red-500",
-      iconBg: "bg-red-50",
-      iconColor: "text-primary-600",
       sub: "Total earnings",
+      tone: "text-gray-900",
       ratio: revenueRatio,
       higherIsBetter: true,
       clickable: !!onDrillDown,
@@ -79,47 +98,41 @@ export default function AnalyticsOverview({
     {
       name: "Orders",
       value: analytics?.totalOrders || 0,
-      icon: ShoppingBagIcon,
-      accent: "bg-blue-500",
-      iconBg: "bg-blue-50",
-      iconColor: "text-blue-500",
       sub: "Completed orders",
+      tone: "text-gray-900",
     },
     {
       name: "Avg Order",
       value: `₹${Math.round(analytics?.avgOrderValue || 0)}`,
-      icon: ChartBarIcon,
-      accent: "bg-orange-500",
-      iconBg: "bg-orange-50",
-      iconColor: "text-orange-500",
       sub: "Per transaction",
+      tone: "text-gray-900",
     },
     {
       name: "Customers",
       value: analytics?.totalCustomers || 0,
-      icon: UsersIcon,
-      accent: "bg-emerald-500",
-      iconBg: "bg-emerald-50",
-      iconColor: "text-emerald-500",
       sub: "Unique visitors",
+      tone: "text-gray-900",
     },
     {
       name: "Peak Hours",
       value: analytics?.peakHours || "N/A",
-      icon: ClockIcon,
-      accent: "bg-violet-500",
-      iconBg: "bg-violet-50",
-      iconColor: "text-violet-500",
       sub: "Busiest time",
+      tone: "text-gray-900",
     },
     {
       name: "EBITDA",
       value:
         ebitda == null ? "—" : `₹${Math.round(ebitda).toLocaleString("en-IN")}`,
-      icon: ArrowTrendingUpIcon,
-      accent: ebitdaPositive ? "bg-emerald-500" : "bg-red-500",
-      iconBg: ebitdaPositive ? "bg-emerald-50" : "bg-red-50",
-      iconColor: ebitdaPositive ? "text-emerald-500" : "text-red-500",
+      // An absent EBITDA used to take the same emerald treatment as a profitable
+      // one, because `ebitdaPositive` is true for null — so "we could not
+      // compute this" was painted as good news. Gray for unknown, red for a
+      // loss, plain for a profit.
+      tone:
+        ebitda == null
+          ? "text-gray-400"
+          : ebitdaPositive
+            ? "text-gray-900"
+            : "text-red-700",
       sub:
         ebitda == null
           ? "Set expenses in Insights"
@@ -135,70 +148,36 @@ export default function AnalyticsOverview({
   ];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-      {/* HEADER */}
-      <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
-        <div>
-          <h2 className="text-[15px] font-bold tracking-tight text-gray-900">
-            Analytics Overview
-          </h2>
-          <p className="mt-0.5 text-[11px] text-gray-500">
-            Live operational metrics
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-          <span className="text-[10px] font-bold text-emerald-600">LIVE</span>
-        </div>
-      </div>
-
-      {/* KPI GRID */}
-      <div className="grid grid-cols-2 xl:grid-cols-6">
-        {stats.map((stat, index) => {
-          const Icon = stat.icon;
-          const ratio = (stat as any).ratio as RatioRow | undefined;
-          return (
-            <div
-              key={stat.name}
-              onClick={stat.clickable ? onDrillDown : undefined}
-              className={`relative px-3 py-3 ${stat.clickable ? "cursor-pointer transition hover:bg-gray-50" : ""} ${
-                index !== stats.length - 1
-                  ? "border-b border-gray-100 xl:border-b-0 xl:border-r"
-                  : ""
-              }`}
-            >
-              {/* ACCENT BAR */}
-              <div
-                className={`absolute left-0 top-3 bottom-3 w-0.5 rounded-r-full ${stat.accent}`}
-              />
-
-              {/* TOP */}
-              <div className="flex items-start justify-between pl-2">
-                <div>
-                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-gray-400">
-                    {stat.name}
-                  </p>
-                  <h3 className="mt-1.5 text-[18px] font-extrabold tracking-tight text-gray-900">
-                    {stat.value}
-                  </h3>
-                </div>
-
-                {/* ICON */}
-                <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-lg ${stat.iconBg}`}
-                >
-                  <Icon className={`h-3.5 w-3.5 ${stat.iconColor}`} />
-                </div>
-              </div>
-
-              {/* FOOTER */}
-              <div className="mt-2 pl-2">
-                <p className="text-[10px] text-gray-400">{stat.sub}</p>
-                {ratio && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+    // The "LIVE" chip that used to sit in this header was a hardcoded green
+    // pill: it was never driven by a socket, a poll or a timestamp, so it said
+    // "live" just as confidently over a stale cache as over a fresh fetch. The
+    // date range in the page header is the honest version of what it claimed.
+    <Panel title="Analytics Overview" icon={ChartBarIcon}>
+      <div className="grid grid-cols-2 divide-x divide-y divide-gray-100 sm:grid-cols-3 xl:grid-cols-6 xl:divide-y-0">
+        {stats.map((stat) => {
+          const ratio = stat.ratio;
+          const body = (
+            <>
+              <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                {stat.name}
+              </p>
+              <p
+                className={`mt-0.5 text-[15px] font-bold tabular-nums ${stat.tone}`}
+              >
+                {stat.value}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-tight text-gray-400">
+                {stat.sub}
+              </p>
+              {/* Guarded on the two fields it actually prints: a ratio row with
+                  neither a variance nor a target used to render an empty
+                  flex-wrap div and a line of margin under the cell. */}
+              {ratio &&
+                (ratio.variancePercentage != null || ratio.target != null) && (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     {ratio.variancePercentage != null && (
                       <span
-                        className={`flex items-center gap-0.5 text-[9px] font-semibold ${trendColor(ratio.trendDirection, (stat as any).higherIsBetter)}`}
+                        className={`flex items-center gap-0.5 text-[10px] font-semibold tabular-nums ${trendColor(ratio.trendDirection, !!stat.higherIsBetter)}`}
                       >
                         <TrendIcon direction={ratio.trendDirection} />
                         {ratio.variancePercentage > 0 ? "+" : ""}
@@ -206,7 +185,7 @@ export default function AnalyticsOverview({
                       </span>
                     )}
                     {ratio.target != null && (
-                      <span className="text-[9px] text-gray-400">
+                      <span className="text-[10px] tabular-nums text-gray-400">
                         Target{" "}
                         {ratio.unit === "percentage"
                           ? `${ratio.target}%`
@@ -218,11 +197,31 @@ export default function AnalyticsOverview({
                     )}
                   </div>
                 )}
-              </div>
+            </>
+          );
+
+          // A real <button>, not a <div onClick>. The drill-down cells carried
+          // a cursor and a hover tint but no role, no tab stop and no key
+          // handler, so the route into Financial Statements could not be
+          // reached from the keyboard at all.
+          return stat.clickable ? (
+            <button
+              key={stat.name}
+              type="button"
+              onClick={onDrillDown}
+              title="Open Financial Statements"
+              aria-label={`${stat.name} — open Financial Statements`}
+              className="px-3 py-2 text-left transition hover:bg-gray-50"
+            >
+              {body}
+            </button>
+          ) : (
+            <div key={stat.name} className="px-3 py-2">
+              {body}
             </div>
           );
         })}
       </div>
-    </div>
+    </Panel>
   );
 }

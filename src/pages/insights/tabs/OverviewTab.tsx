@@ -140,9 +140,9 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
   } = metrics;
 
   return (
-            <div className="space-y-4">
+            <div className="space-y-2">
               {financeSummaryError && !fm && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-800">
+                <div className="border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-800">
                   <span className="font-semibold">
                     Showing estimated figures
                   </span>{" "}
@@ -155,7 +155,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
               {/* TOP KPIs */}
               {/* ================= KPI ================= */}
 
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                 {[
                   {
                     label: "Revenue",
@@ -223,16 +223,16 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                   return (
                     <div
                       key={item.label}
-                      className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"
+                      className="border border-gray-200 bg-white px-2.5 py-2"
                     >
                       <div className="flex items-start justify-between">
                         <div>
                           <p
-                            className={`text-[10px] font-bold uppercase tracking-[0.14em] ${c.text}`}
+                            className={`text-[10px] font-bold uppercase tracking-wide ${c.text}`}
                           >
                             {item.label}
                           </p>
-                          <p className="mt-2 text-[22px] font-bold tracking-tight text-gray-900">
+                          <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                             {item.value}
                           </p>
                           <p className="mt-1 text-[11px] text-gray-500">
@@ -252,7 +252,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= PROFITABILITY & EFFICIENCY ================= */}
 
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                 {[
                   {
                     label: "Gross Profit",
@@ -313,16 +313,16 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                   return (
                     <div
                       key={item.label}
-                      className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"
+                      className="border border-gray-200 bg-white px-2.5 py-2"
                     >
                       <div className="flex items-start justify-between">
                         <div>
                           <p
-                            className={`text-[10px] font-bold uppercase tracking-[0.14em] ${c.text}`}
+                            className={`text-[10px] font-bold uppercase tracking-wide ${c.text}`}
                           >
                             {item.label}
                           </p>
-                          <p className="mt-2 text-[22px] font-bold tracking-tight text-gray-900">
+                          <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                             {item.value}
                           </p>
                           <p className="mt-1 text-[11px] text-gray-500">
@@ -342,21 +342,21 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= EBITDA HEALTH ================= */}
 
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div className="border border-gray-200 bg-white p-3">
                 <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                   {/* LEFT */}
 
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50">
+                  <div className="flex items-start gap-2">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-violet-50">
                       <ArrowTrendingUpIcon className="h-4 w-4 text-violet-600" />
                     </div>
 
                     <div>
-                      <h3 className="text-[18px] font-bold tracking-tight text-gray-900">
+                      <h3 className="text-[13px] font-bold text-gray-900">
                         Profitability Health
                       </h3>
 
-                      <p className="mt-1 text-[12px] text-gray-500">
+                      <p className="text-[11px] text-gray-500">
                         EBITDA performance tracking
                       </p>
                     </div>
@@ -400,9 +400,9 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                     ].map((item) => (
                       <div
                         key={item.label}
-                        className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2"
+                        className="border border-gray-200 bg-gray-50 px-3 py-2"
                       >
-                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                           {item.label}
                         </p>
 
@@ -441,9 +441,9 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                       %
                     </p>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+                  <div className="h-2 overflow-hidden bg-gray-100">
                     <div
-                      className="h-full rounded-full bg-violet-500"
+                      className="h-full bg-violet-500"
                       style={{
                         width: `${targetEbitda > 0 ? Math.min((Number(ebitdaPercentage) / targetEbitda) * 100, 100) : 0}%`,
                       }}
@@ -454,23 +454,23 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= REVENUE TARGETS ================= */}
 
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div className="border border-gray-200 bg-white p-3">
                 {/* HEADER */}
 
                 <div className="mb-4 flex items-center justify-between">
                   {/* LEFT */}
 
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#b10000]">
+                  <div className="flex items-start gap-2">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-[#b10000]">
                       <ViewfinderCircleIcon className="h-4 w-4 text-white" />
                     </div>
 
                     <div>
-                      <h3 className="text-[18px] font-bold tracking-tight text-gray-900">
+                      <h3 className="text-[13px] font-bold text-gray-900">
                         Revenue Targets
                       </h3>
 
-                      <p className="mt-1 text-[12px] text-gray-500">
+                      <p className="text-[11px] text-gray-500">
                         EBITDA revenue planning
                       </p>
                     </div>
@@ -478,7 +478,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
                   {/* BADGE */}
 
-                  <span className="rounded-full bg-[#b10000]/10 px-3 py-1 text-[10px] font-semibold text-[#b10000]">
+                  <span className="bg-[#b10000]/10 px-3 py-1 text-[10px] font-semibold text-[#b10000]">
                     Financial Planning
                   </span>
                 </div>
@@ -537,8 +537,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                             />
                             <Bar
                               dataKey="required"
-                              radius={[0, 6, 6, 0]}
-                              barSize={20}
+                                                            barSize={20}
                             >
                               {revenueTargetData.map((d) => (
                                 <Cell
@@ -598,22 +597,22 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= COST BREAKDOWN ================= */}
 
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div className="border border-gray-200 bg-white p-3">
                 <div className="mb-4 flex items-center justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100">
+                  <div className="flex items-start gap-2">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-gray-100">
                       <ChartPieIcon className="h-4 w-4 text-gray-700" />
                     </div>
                     <div>
-                      <h3 className="text-[18px] font-bold tracking-tight text-gray-900">
+                      <h3 className="text-[13px] font-bold text-gray-900">
                         Expense Split
                       </h3>
-                      <p className="mt-1 text-[12px] text-gray-500">
+                      <p className="text-[11px] text-gray-500">
                         Where this month's costs are going
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-gray-100 px-3 py-1 text-[10px] font-semibold text-gray-600">
+                  <span className="bg-gray-100 px-3 py-1 text-[10px] font-semibold text-gray-600">
                     ₹{Math.round(totalExpenses).toLocaleString("en-IN")} total
                   </span>
                 </div>
@@ -654,7 +653,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
                   if (!costBreakdownData.length) {
                     return (
-                      <div className="flex h-[180px] items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50">
+                      <div className="flex h-[180px] items-center justify-center border border-dashed border-gray-200 bg-gray-50">
                         <p className="text-[12px] text-gray-400">
                           No expense data yet — fill these in under Insights
                           Setup.
@@ -694,7 +693,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                           return (
                             <div
                               key={item.label}
-                              className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5"
+                              className="flex items-center justify-between border border-gray-200 bg-gray-50 px-3 py-2.5"
                             >
                               <div className="flex items-center gap-2.5">
                                 <span
@@ -734,17 +733,17 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= BREAK-EVEN & MONTHLY PROGRESS ================= */}
 
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div className="border border-gray-200 bg-white p-3">
                 <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50">
+                  <div className="flex items-start gap-2">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-emerald-50">
                       <RocketLaunchIcon className="h-4 w-4 text-emerald-600" />
                     </div>
                     <div>
-                      <h3 className="text-[18px] font-bold tracking-tight text-gray-900">
+                      <h3 className="text-[13px] font-bold text-gray-900">
                         Break-Even & Monthly Progress
                       </h3>
-                      <p className="mt-1 text-[12px] text-gray-500">
+                      <p className="text-[11px] text-gray-500">
                         Day {daysElapsed} of {daysInMonth} · pace against this
                         month's costs
                       </p>
@@ -791,9 +790,9 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                     ].map((item) => (
                       <div
                         key={item.label}
-                        className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2"
+                        className="border border-gray-200 bg-gray-50 px-3 py-2"
                       >
-                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                           {item.label}
                         </p>
                         <p
@@ -826,16 +825,16 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                       {pctOfBreakEvenCovered.toFixed(0)}%
                     </p>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+                  <div className="h-2 overflow-hidden bg-gray-100">
                     <div
-                      className={`h-full rounded-full ${hasBrokenEven ? "bg-emerald-500" : "bg-orange-500"}`}
+                      className={`h-full ${hasBrokenEven ? "bg-emerald-500" : "bg-orange-500"}`}
                       style={{ width: `${pctOfBreakEvenCovered}%` }}
                     />
                   </div>
                 </div>
 
                 {/* Month elapsed vs projected month-end */}
-                <div className="mt-4 flex flex-col gap-2 rounded-xl border border-gray-100 bg-gray-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="mt-4 flex flex-col gap-2 border border-gray-100 bg-gray-50 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-[12px] text-gray-600">
                     {pctOfMonthElapsed.toFixed(0)}% of the month has passed — at
                     the current daily pace (₹
@@ -850,7 +849,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                     .
                   </p>
                   <span
-                    className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-bold ${
+                    className={`shrink-0 px-3 py-1 text-[10px] font-bold ${
                       onTrackForTarget
                         ? "bg-emerald-100 text-emerald-700"
                         : "bg-red-100 text-red-700"
@@ -863,17 +862,17 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= DELIVERY / AGGREGATOR PROFITABILITY ================= */}
 
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div className="border border-gray-200 bg-white p-3">
                 <div className="mb-4 flex items-center justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50">
+                  <div className="flex items-start gap-2">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-orange-50">
                       <TruckIcon className="h-4 w-4 text-orange-600" />
                     </div>
                     <div>
-                      <h3 className="text-[18px] font-bold tracking-tight text-gray-900">
+                      <h3 className="text-[13px] font-bold text-gray-900">
                         Delivery Profitability
                       </h3>
-                      <p className="mt-1 text-[12px] text-gray-500">
+                      <p className="text-[11px] text-gray-500">
                         Online/delivery revenue vs. delivery + aggregator costs,
                         this month
                       </p>
@@ -881,7 +880,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                   </div>
                   {hasDeliveryOrders && (
                     <span
-                      className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+                      className={`px-3 py-1 text-[10px] font-bold ${
                         deliveryMargin >= 0
                           ? "bg-emerald-100 text-emerald-700"
                           : "bg-red-100 text-red-700"
@@ -893,7 +892,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                 </div>
 
                 {hasDeliveryOrders ? (
-                  <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                     {[
                       {
                         label: "Delivery Revenue",
@@ -918,9 +917,9 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                     ].map((item) => (
                       <div
                         key={item.label}
-                        className="rounded-xl border border-gray-200 bg-gray-50 p-3"
+                        className="border border-gray-200 bg-gray-50 p-3"
                       >
-                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                           {item.label}
                         </p>
                         <p
@@ -952,7 +951,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                     ))}
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 py-8 text-center">
+                  <div className="border border-dashed border-gray-200 bg-gray-50 py-8 text-center">
                     <p className="text-[12px] text-gray-400">
                       No online/delivery orders recorded this month yet.
                     </p>
@@ -962,23 +961,23 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= CUSTOMER ACQUISITION & ROI ================= */}
 
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                <div className="mb-4 flex items-start gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50">
+              <div className="border border-gray-200 bg-white p-3">
+                <div className="mb-4 flex items-start gap-2">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-violet-50">
                     <ViewfinderCircleIcon className="h-4 w-4 text-violet-600" />
                   </div>
                   <div>
-                    <h3 className="text-[18px] font-bold tracking-tight text-gray-900">
+                    <h3 className="text-[13px] font-bold text-gray-900">
                       Customer Acquisition & ROI
                     </h3>
-                    <p className="mt-1 text-[12px] text-gray-500">
+                    <p className="text-[11px] text-gray-500">
                       Marketing efficiency and return on your branch investment,
                       this month
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                   {[
                     {
                       label: "New Customers",
@@ -1017,9 +1016,9 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                   ].map((item) => (
                     <div
                       key={item.label}
-                      className="rounded-xl border border-gray-200 bg-gray-50 p-3"
+                      className="border border-gray-200 bg-gray-50 p-3"
                     >
-                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                         {item.label}
                       </p>
                       <p
@@ -1053,16 +1052,16 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= TABLE OPERATIONS ================= */}
 
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                <div className="mb-4 flex items-start gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50">
+              <div className="border border-gray-200 bg-white p-3">
+                <div className="mb-4 flex items-start gap-2">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-teal-50">
                     <CakeIcon className="h-4 w-4 text-teal-600" />
                   </div>
                   <div>
-                    <h3 className="text-[18px] font-bold tracking-tight text-gray-900">
+                    <h3 className="text-[13px] font-bold text-gray-900">
                       Table Operations & Space Efficiency
                     </h3>
-                    <p className="mt-1 text-[12px] text-gray-500">
+                    <p className="text-[11px] text-gray-500">
                       Table turnover, seat utilization and sales per sq. ft.,
                       this month
                     </p>
@@ -1071,7 +1070,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
                 {tableOps && tableOps.totalTables > 0 ? (
                   <>
-                    <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-2 xl:grid-cols-5">
                       {[
                         {
                           label: "Table Turnover",
@@ -1115,9 +1114,9 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                       ].map((item) => (
                         <div
                           key={item.label}
-                          className="rounded-xl border border-gray-200 bg-gray-50 p-3"
+                          className="border border-gray-200 bg-gray-50 p-3"
                         >
-                          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                             {item.label}
                           </p>
                           <p
@@ -1163,7 +1162,7 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                     )}
                   </>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 py-8 text-center">
+                  <div className="border border-dashed border-gray-200 bg-gray-50 py-8 text-center">
                     <p className="text-[12px] text-gray-400">
                       No tables configured for this branch yet.
                     </p>
@@ -1173,22 +1172,22 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
 
               {/* ================= INVENTORY & CASH CONVERSION CYCLE ================= */}
 
-              <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                <div className="mb-4 flex items-start gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50">
+              <div className="border border-gray-200 bg-white p-3">
+                <div className="mb-4 flex items-start gap-2">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-amber-50">
                     <BuildingStorefrontIcon className="h-4 w-4 text-amber-600" />
                   </div>
                   <div>
-                    <h3 className="text-[18px] font-bold tracking-tight text-gray-900">
+                    <h3 className="text-[13px] font-bold text-gray-900">
                       Inventory & Cash Conversion Cycle
                     </h3>
-                    <p className="mt-1 text-[12px] text-gray-500">
+                    <p className="text-[11px] text-gray-500">
                       How fast stock turns over and cash comes back, this month
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                   {[
                     {
                       label: "Inventory Turnover",
@@ -1232,9 +1231,9 @@ export default function OverviewTab({ metrics, financeSummaryError, hasVendorInv
                   ].map((item) => (
                     <div
                       key={item.label}
-                      className="rounded-xl border border-gray-200 bg-gray-50 p-3"
+                      className="border border-gray-200 bg-gray-50 p-3"
                     >
-                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                         {item.label}
                       </p>
                       <p

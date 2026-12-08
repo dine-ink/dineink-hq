@@ -221,7 +221,7 @@ export default function PasswordTab({ onSignOutAll }: Props) {
                   {[1, 2, 3, 4].map((step) => (
                     <div
                       key={step}
-                      className={`h-1.5 rounded-full transition-colors ${step <= strength.score ? STRENGTH_BAR[strength.score] : "bg-gray-200"}`}
+                      className={`h-1.5 transition-colors ${step <= strength.score ? STRENGTH_BAR[strength.score] : "bg-gray-200"}`}
                     />
                   ))}
                 </div>

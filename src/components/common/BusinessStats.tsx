@@ -63,7 +63,7 @@ export default function BusinessStats({ analytics }: Props) {
       {/* HEADER */}
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#b10000]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#b10000]">
+          <div className="inline-flex items-center gap-2 bg-[#b10000]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#b10000]">
             Smart Analytics
           </div>
           <h2 className="mt-2 text-xl font-black tracking-tight text-gray-900">
@@ -110,7 +110,7 @@ export default function BusinessStats({ analytics }: Props) {
                 {/* BOTTOM */}
                 <div className="mt-4 flex items-center justify-between gap-3">
                   <p className="text-xs text-gray-500">{item.sub}</p>
-                  <div className="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-semibold text-gray-600">
+                  <div className="bg-gray-100 px-2 py-1 text-[10px] font-semibold text-gray-600">
                     {item.badge}
                   </div>
                 </div>

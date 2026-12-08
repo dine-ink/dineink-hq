@@ -5,6 +5,7 @@ import { useGetDuesMonthComparisonQuery } from "@/store/api/duesApi";
 import { Alert, EmptyState, LoadingOverlay, chartPalette } from "@/design";
 import { categoryLabel, formatCurrency, monthYearLabel, type MonthComparisonData } from "./duesShared";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { CategoryTick } from "@/components/common/chartAxis";
 
 interface MonthComparisonTabProps {
   month: number;
@@ -59,7 +60,7 @@ export default function MonthComparisonTab({ month, year }: MonthComparisonTabPr
   const prev = previousMonthYear(month, year);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {error && (
         <Alert variant="danger" title="Couldn't load the month comparison">
           Something went wrong fetching current vs previous month figures.
@@ -70,44 +71,48 @@ export default function MonthComparisonTab({ month, year }: MonthComparisonTabPr
         <EmptyState title="No comparison data yet" description="Add some monthly dues to see how this month compares to last month." />
       ) : (
         <>
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="border-b border-gray-100 px-4 py-3">
-              <h3 className="text-[15px] font-bold text-gray-900">Amount Due by Category</h3>
-              <p className="mt-0.5 text-[11px] text-gray-500">
+          <div className="overflow-hidden border border-gray-200 bg-white">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">Amount Due by Category</h3>
+              <p className="text-[10px] text-gray-500">
                 {monthYearLabel(month, year)} vs {monthYearLabel(prev.month, prev.year)}
               </p>
             </div>
-            <div className="p-3">
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={chartData} barGap={4}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="categoryDisplay" tick={TICK} axisLine={false} tickLine={false} interval={0} angle={-15} textAnchor="end" height={50} />
-                  <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} />
+            {/* Horizontal bars: eight category names ("Electricity (EB)",
+                "Miscellaneous") angled along an X axis were clipped to
+                unreadable stubs. On the Y axis they get real width, and
+                CategoryTick wraps rather than truncates. */}
+            <div className="p-2">
+              <ResponsiveContainer width="100%" height={Math.max(200, chartData.length * 36 + 40)}>
+                <BarChart data={chartData} layout="vertical" barGap={2} margin={{ top: 4, right: 12, bottom: 0, left: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                  <XAxis type="number" tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} />
+                  <YAxis type="category" dataKey="categoryDisplay" tick={<CategoryTick maxChars={18} />} axisLine={false} tickLine={false} width={116} interval={0} />
                   <Tooltip formatter={tooltipFormatter((v) => formatCurrency(v))} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="currentAmount" name={monthYearLabel(month, year)} fill={CURRENT_COLOR} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="previousAmount" name={monthYearLabel(prev.month, prev.year)} fill={PREVIOUS_COLOR} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="currentAmount" name={monthYearLabel(month, year)} fill={CURRENT_COLOR} />
+                  <Bar dataKey="previousAmount" name={monthYearLabel(prev.month, prev.year)} fill={PREVIOUS_COLOR} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+          <div className="overflow-x-auto border border-gray-200 bg-white">
             <MobileTableCards>
             <table className="w-full text-[12px] min-w-[36rem]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+              <thead className="border-b border-gray-200 bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
                 <tr>
-                  <th className="px-4 py-2 text-left">Category</th>
-                  <th className="px-4 py-2 text-right">Change vs Previous Month</th>
+                  <th className="px-3 py-1.5 text-left">Category</th>
+                  <th className="px-3 py-1.5 text-right">Change vs Previous Month</th>
                 </tr>
               </thead>
               <tbody>
                 {changePercent.length > 0 ? (
                   changePercent.map((c) => (
                     <tr key={c.category} className="border-t border-gray-100">
-                      <td className="px-4 py-2.5 font-medium text-gray-700">{categoryLabel(c.category)}</td>
+                      <td className="px-3 py-1.5 font-medium text-gray-700">{categoryLabel(c.category)}</td>
                       <td
-                        className={`px-4 py-2.5 text-right font-bold ${
+                        className={`px-3 py-1.5 text-right font-bold tabular-nums ${
                           c.pct > 0 ? "text-danger-600" : c.pct < 0 ? "text-success-600" : "text-gray-500"
                         }`}
                       >
@@ -118,7 +123,7 @@ export default function MonthComparisonTab({ month, year }: MonthComparisonTabPr
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={2} className="px-4 py-6 text-center text-gray-400">
+                    <td colSpan={2} className="px-3 py-3 text-center text-[11px] text-gray-400">
                       No change data available
                     </td>
                   </tr>

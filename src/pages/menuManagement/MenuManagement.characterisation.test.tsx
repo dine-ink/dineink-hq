@@ -208,7 +208,7 @@ describe("Menu Management — characterisation", () => {
     // reads "Menu Engineering" too, so this is matched by count elsewhere —
     // here the marker only has to be text the tab itself puts on screen.
     engineering: "Popularity vs. Margin",
-    operations: "SOP Checklists",
+    operations: "SOP Procedures",
   };
 
   it.each(TABS.filter(([id]) => id !== "menu"))(

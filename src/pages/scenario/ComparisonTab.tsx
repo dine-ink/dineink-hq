@@ -2,14 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useAppSelector } from "@/store";
 import { useGetScenariosQuery, useGetWhatIfBatchQuery } from "@/store/api/scenariosApi";
 import { useGetBudgetsQuery, useGetBudgetVarianceQuery } from "@/store/api/budgetsApi";
-import { fmtCategoryValue, SCENARIO_KPIS } from "./scenarioCategories";
+import { fmtCategoryValue, SCENARIO_KPI_GROUPS, SCENARIO_KPIS } from "./scenarioCategories";
 import MobileTableCards from "@/components/common/MobileTableCards";
-
-const PERIODS = [
-  { key: "currentMonth", label: "Current Month" },
-  { key: "currentQuarter", label: "Current Quarter" },
-  { key: "currentYear", label: "Current Year" },
-];
+import { EmptyState, Panel, SkeletonRows } from "@/components/common/dashboardUi";
+import { ScaleIcon } from "@heroicons/react/24/outline";
 
 // KPI keys BUDGET_CATEGORIES also tracks (dineink-backend/budget.types.ts) —
 // only these can show a "Budget" column; everything else (e.g. Prime Cost %,
@@ -21,26 +17,21 @@ const BUDGET_COMPARABLE_KEYS = new Set([
 
 const MAX_SELECTED_SCENARIOS = 4;
 
-export default function ComparisonTab() {
-  const { branches } = useAppSelector((s) => s.branch);
+export default function ComparisonTab({
+  scopeBranchId,
+  period,
+}: {
+  scopeBranchId: string;
+  period: string;
+}) {
   const { user } = useAppSelector((s) => s.auth);
-
-  // Independent of the global top-nav branch selector — same convention as
-  // the Scenarios tab's own scope dropdown, so a restaurant-wide custom
-  // scenario stays visible here regardless of which branch happens to be
-  // selected in the top nav, and vice versa.
-  const [scopeBranchId, setScopeBranchId] = useState<string>("restaurant");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [period, setPeriod] = useState("currentMonth");
 
   const restaurantId = user?.restaurantId as number;
+  const branchId = scopeBranchId === "restaurant" ? null : Number(scopeBranchId);
 
   const { data: scenarios = [] } = useGetScenariosQuery(
-    {
-      restaurantId,
-      branchId: scopeBranchId === "restaurant" ? null : Number(scopeBranchId),
-      activeOnly: true,
-    },
+    { restaurantId, branchId, activeOnly: true },
     { skip: !user?.restaurantId },
   );
 
@@ -61,14 +52,13 @@ export default function ComparisonTab() {
   // The optional Budget column, now on the budgets slice — this was the call
   // deliberately left on fetch when the scenarios module was migrated, because
   // it belongs to a different module.
-  const budgetBranchId = scopeBranchId === "restaurant" ? null : Number(scopeBranchId);
   const { data: publishedBudgets = [] } = useGetBudgetsQuery(
-    { restaurantId, branchId: budgetBranchId, status: "PUBLISHED" },
+    { restaurantId, branchId, status: "PUBLISHED" },
     { skip: !user?.restaurantId || selectedIds.length === 0 },
   );
 
-  const budget = budgetBranchId
-    ? publishedBudgets.find((b) => b.branchId === budgetBranchId)
+  const budget = branchId
+    ? publishedBudgets.find((b) => b.branchId === branchId)
     : publishedBudgets.find((b) => b.branchId === null) || publishedBudgets[0];
 
   const { data: budgetVariance } = useGetBudgetVarianceQuery(
@@ -105,45 +95,17 @@ export default function ComparisonTab() {
   }, [results]);
 
   const cellHighlight = (value: number | null, actual: number | null, higherIsBetter: boolean) => {
-    if (value === null || actual === null) return "";
-    if (value === actual) return "";
+    if (value === null || actual === null || value === actual) return "text-gray-600";
     const better = higherIsBetter ? value > actual : value < actual;
-    return better ? "text-emerald-700 font-semibold" : "text-red-600 font-semibold";
+    return better ? "font-semibold text-emerald-700" : "font-semibold text-red-700";
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="text-[16px] font-bold text-gray-900">Actual vs Budget vs Scenarios</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={scopeBranchId}
-            onChange={(e) => setScopeBranchId(e.target.value)}
-            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
-          >
-            <option value="restaurant">Restaurant-wide (all branches)</option>
-            {(branches || []).map((b: any) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-          <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-            {PERIODS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => setPeriod(p.key)}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                  period === p.key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+  const columnCount = 2 + (budgetColumn ? 1 : 0) + selectedIds.length;
 
-      <div className="flex flex-wrap items-center gap-2">
+  return (
+    <div className="space-y-2">
+      {/* SCENARIO PICKER */}
+      <div className="flex flex-wrap items-center gap-1">
         {scenarios.map((s) => {
           const selected = selectedIds.includes(s.id);
           const disabled = !selected && selectedIds.length >= MAX_SELECTED_SCENARIOS;
@@ -154,70 +116,109 @@ export default function ComparisonTab() {
               onClick={() => toggleScenario(s.id)}
               disabled={disabled}
               title={disabled ? `Up to ${MAX_SELECTED_SCENARIOS} scenarios can be compared at once — deselect one first` : undefined}
-              className={`rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition ${
+              className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed ${
                 selected
-                  ? "border-[#b10000] bg-red-50 text-[#b10000]"
+                  ? "border-[#b10000] bg-[#b10000] text-white"
                   : disabled
-                    ? "cursor-not-allowed border-gray-100 bg-gray-50 text-gray-300"
-                    : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
+                    ? "border-gray-100 bg-gray-50 text-gray-300"
+                    : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
               }`}
             >
               {s.name}
             </button>
           );
         })}
-        <span className="text-[10px] font-semibold text-gray-400">{selectedIds.length}/{MAX_SELECTED_SCENARIOS} selected</span>
+        <span className="ml-1 text-[10px] font-semibold text-gray-400">
+          {selectedIds.length}/{MAX_SELECTED_SCENARIOS}
+        </span>
       </div>
 
-      {loading ? (
-        <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">Loading…</div>
-      ) : selectedIds.length === 0 ? (
-        <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-[12px] text-gray-400">
-          Select at least one scenario above to compare.
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
-          <MobileTableCards>
-          <table className="w-full text-[12px]">
-            <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-              <tr>
-                <th className="px-4 py-2 text-left">KPI</th>
-                <th className="px-3 py-2 text-right">Actual</th>
-                {budgetColumn && <th className="px-3 py-2 text-right">Budget</th>}
-                {selectedIds.map((id) => (
-                  <th key={id} className="px-3 py-2 text-right">{scenarios.find((s) => s.id === id)?.name}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {SCENARIO_KPIS.map((def) => {
-                const actual = actualByKpi.get(def.key) ?? null;
-                if (actual === null && selectedIds.every((id) => !results[id]?.kpis?.find((k: any) => k.key === def.key)?.projected)) return null;
-                return (
-                  <tr key={def.key} className="border-t border-gray-100">
-                    <td className="px-4 py-2 font-medium text-gray-700">{def.label}</td>
-                    <td className="px-3 py-2 text-right text-gray-900">{fmtCategoryValue(actual, def.unit)}</td>
-                    {budgetColumn && (
-                      <td className="px-3 py-2 text-right text-gray-600">
-                        {BUDGET_COMPARABLE_KEYS.has(def.key) && budgetColumn[def.key] != null ? fmtCategoryValue(budgetColumn[def.key], def.unit) : "—"}
-                      </td>
-                    )}
-                    {selectedIds.map((id) => {
-                      const row = results[id]?.kpis?.find((k: any) => k.key === def.key);
-                      return (
-                        <td key={id} className={`px-3 py-2 text-right ${cellHighlight(row?.projected ?? null, actual, row?.higherIsBetter ?? true)}`}>
-                          {fmtCategoryValue(row?.projected ?? null, def.unit)}
-                        </td>
-                      );
-                    })}
+      <Panel title="Actual vs Budget vs Scenarios" icon={ScaleIcon}>
+        {loading && <SkeletonRows count={6} />}
+
+        {!loading && selectedIds.length === 0 && (
+          <EmptyState title="Select at least one scenario above to compare." />
+        )}
+
+        {!loading && selectedIds.length > 0 && (
+          <div className="overflow-x-auto">
+            <MobileTableCards>
+              <table className="w-full text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">KPI</th>
+                    <th className="px-3 py-1.5 text-right">Actual</th>
+                    {budgetColumn && <th className="px-3 py-1.5 text-right">Budget</th>}
+                    {selectedIds.map((id) => (
+                      <th key={id} className="px-3 py-1.5 text-right">
+                        {scenarios.find((s) => s.id === id)?.name}
+                      </th>
+                    ))}
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          </MobileTableCards>
-        </div>
-      )}
+                </thead>
+                <tbody>
+                  {SCENARIO_KPI_GROUPS.map((group) => {
+                    const defs = SCENARIO_KPIS.filter((def) => {
+                      if (def.group !== group) return false;
+                      const actual = actualByKpi.get(def.key) ?? null;
+                      return (
+                        actual !== null ||
+                        selectedIds.some(
+                          (id) => results[id]?.kpis?.find((k: any) => k.key === def.key)?.projected,
+                        )
+                      );
+                    });
+                    if (defs.length === 0) return null;
+
+                    return [
+                      <tr key={group} className="border-t border-gray-200 bg-gray-50/70">
+                        <td
+                          colSpan={columnCount}
+                          className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-gray-500"
+                        >
+                          {group}
+                        </td>
+                      </tr>,
+                      ...defs.map((def) => {
+                        const actual = actualByKpi.get(def.key) ?? null;
+                        return (
+                          <tr
+                            key={def.key}
+                            className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                          >
+                            <td className="px-3 py-1.5 font-semibold text-gray-800">{def.label}</td>
+                            <td className="px-3 py-1.5 text-right font-bold tabular-nums text-gray-900">
+                              {fmtCategoryValue(actual, def.unit)}
+                            </td>
+                            {budgetColumn && (
+                              <td className="px-3 py-1.5 text-right tabular-nums text-gray-500">
+                                {BUDGET_COMPARABLE_KEYS.has(def.key) && budgetColumn[def.key] != null
+                                  ? fmtCategoryValue(budgetColumn[def.key], def.unit)
+                                  : "—"}
+                              </td>
+                            )}
+                            {selectedIds.map((id) => {
+                              const row = results[id]?.kpis?.find((k: any) => k.key === def.key);
+                              return (
+                                <td
+                                  key={id}
+                                  className={`px-3 py-1.5 text-right tabular-nums ${cellHighlight(row?.projected ?? null, actual, row?.higherIsBetter ?? true)}`}
+                                >
+                                  {fmtCategoryValue(row?.projected ?? null, def.unit)}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      }),
+                    ];
+                  })}
+                </tbody>
+              </table>
+            </MobileTableCards>
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

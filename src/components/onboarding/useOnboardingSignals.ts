@@ -9,21 +9,26 @@ import { useGetEquipmentQuery } from "@/store/api/operationsApi";
 import { useGetComplianceRecordsQuery } from "@/store/api/complianceApi";
 import { useGetBankAccountsQuery, useGetUpiConfigQuery } from "@/store/api/bankingApi";
 import { useGetBudgetsQuery } from "@/store/api/budgetsApi";
+import { useGetAddOnGroupsQuery } from "@/store/api/addonsApi";
+import { useGetSopChecklistsQuery } from "@/store/api/sopApi";
+import { useGetDiscountCodesQuery } from "@/store/api/discountsApi";
+import { useGetScenariosQuery } from "@/store/api/scenariosApi";
+import { useGetInvestmentsQuery } from "@/store/api/investmentApi";
 import {
   EMPTY_SIGNALS,
   countInsightsFields,
   isBillingConfigured,
-  type QuestSignals,
-} from "./quests";
+  type TaskSignals,
+} from "./tasks";
 
 /**
- * Gathers every signal the quest checks read, from the same RTK Query
+ * Gathers every signal the task checks read, from the same RTK Query
  * endpoints the pages themselves use.
  *
  * Sharing endpoints matters twice over. It means the guide's idea of "done"
  * is exactly what the page shows — the same cache entry, not a parallel
  * request that could disagree. And it means a save on any page invalidates
- * the tag the guide is watching, so a quest ticks itself the moment the data
+ * the tag the guide is watching, so a task ticks itself the moment the data
  * lands, with no wiring in the page.
  *
  * The cost is a burst of requests on the first dashboard load after setup.
@@ -32,7 +37,7 @@ import {
  * established account pays nothing.
  *
  * Role-gated endpoints (dues, equipment, compliance, banking) are skipped for
- * anyone outside OWNER/MANAGER: the backend would answer 403, and the quests
+ * anyone outside OWNER/MANAGER: the backend would answer 403, and the tasks
  * that read them are not shown to those roles either.
  */
 export interface SignalScope {
@@ -56,7 +61,7 @@ export function useOnboardingSignals({
   branchId,
   role,
   enabled,
-}: SignalScope): QuestSignals {
+}: SignalScope): TaskSignals {
   const haveScope = enabled && !!restaurantId && !!branchId;
   const scope = haveScope
     ? { restaurantId: restaurantId as number, branchId: branchId as number }
@@ -85,12 +90,17 @@ export function useOnboardingSignals({
   const complianceQ = useGetComplianceRecordsQuery(managementScope ?? skipToken);
   const bankQ = useGetBankAccountsQuery(managementScope ? managementScope.restaurantId : skipToken);
   const upiQ = useGetUpiConfigQuery(managementScope ?? skipToken);
+  const addOnsQ = useGetAddOnGroupsQuery(scope ? scope.restaurantId : skipToken);
+  const sopQ = useGetSopChecklistsQuery(scope ?? skipToken);
+  const discountsQ = useGetDiscountCodesQuery(scope ? { restaurantId: scope.restaurantId } : skipToken);
+  const scenariosQ = useGetScenariosQuery(scope ?? skipToken);
+  const investmentsQ = useGetInvestmentsQuery(scope ? scope.restaurantId : skipToken);
 
   if (!enabled) return EMPTY_SIGNALS;
 
   // "Loading" here is the RTK Query sense: no data yet and no error yet. A
-  // skipped query is uninitialized — for a role that cannot see the quest that
-  // is fine, the quest is filtered out before its signal is read.
+  // skipped query is uninitialized — for a role that cannot see the task that
+  // is fine, the task is filtered out before its signal is read.
   const pending = (q: { data?: unknown; isError: boolean; isUninitialized: boolean }) =>
     q.data === undefined && !q.isError && !q.isUninitialized;
 
@@ -146,6 +156,12 @@ export function useOnboardingSignals({
     ? null
     : typeof upiQ.data?.upiId === "string" && upiQ.data.upiId.trim() !== "";
 
+  const addOnGroupCount = countOf(addOnsQ.data, addOnsQ.isError, pending(addOnsQ));
+  const sopCount = countOf(sopQ.data, sopQ.isError, pending(sopQ));
+  const discountCodeCount = countOf(discountsQ.data, discountsQ.isError, pending(discountsQ));
+  const scenarioCount = countOf(scenariosQ.data, scenariosQ.isError, pending(scenariosQ));
+  const investmentCount = countOf(investmentsQ.data, investmentsQ.isError, pending(investmentsQ));
+
   return {
     branchCount,
     menuItemCount,
@@ -162,5 +178,10 @@ export function useOnboardingSignals({
     bankAccountCount,
     upiConfigured,
     budgetCount,
+    addOnGroupCount,
+    sopCount,
+    discountCodeCount,
+    scenarioCount,
+    investmentCount,
   };
 }

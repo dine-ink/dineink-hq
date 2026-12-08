@@ -94,7 +94,7 @@ export default function Login() {
         <div className="relative z-10">
           <Logo tone="onColor" size="md" subtitle="Restaurant Intelligence" />
 
-          <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur-xl">
+          <div className="mt-8 inline-flex items-center gap-2 border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur-xl">
             <SparklesIcon className="h-3 w-3" />
             AI Powered Restaurant ERP
           </div>
@@ -118,7 +118,7 @@ export default function Login() {
                 <div className="rounded-xl bg-white/10 p-2">
                   <ChartBarIcon className="h-4 w-4 text-white" />
                 </div>
-                <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[8px] font-bold text-emerald-200">
+                <span className="bg-emerald-400/20 px-2 py-0.5 text-[8px] font-bold text-emerald-200">
                   LIVE
                 </span>
               </div>
@@ -130,7 +130,7 @@ export default function Login() {
                 <div className="rounded-xl bg-white/10 p-2">
                   <CpuChipIcon className="h-4 w-4 text-white" />
                 </div>
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[8px] font-bold text-white">
+                <span className="bg-white/15 px-2 py-0.5 text-[8px] font-bold text-white">
                   AI
                 </span>
               </div>
@@ -146,7 +146,7 @@ export default function Login() {
                 </p>
                 <h3 className="mt-1 text-base font-black text-white">Business Insights</h3>
               </div>
-              <div className="rounded-full bg-emerald-400/20 px-2.5 py-1 text-[8px] font-bold text-emerald-200">
+              <div className="bg-emerald-400/20 px-2.5 py-1 text-[8px] font-bold text-emerald-200">
                 ACTIVE
               </div>
             </div>
@@ -184,7 +184,7 @@ export default function Login() {
           <div className="overflow-hidden rounded-3xl border border-white/20 bg-white shadow-2xl shadow-black/30">
             {/* Card header */}
             <div className="border-b border-slate-100 px-7 py-6">
-              <span className="inline-flex items-center rounded-full bg-red-50 border border-red-100 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b10000]">
+              <span className="inline-flex items-center bg-red-50 border border-red-100 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b10000]">
                 Welcome Back
               </span>
               <h2 className="mt-4 text-4xl font-black tracking-tight text-slate-900">
@@ -269,7 +269,7 @@ export default function Login() {
                     />
                     <span className="text-sm text-slate-600">Remember me</span>
                   </label>
-                  <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">
+                  <div className="flex items-center gap-1.5 bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">
                     <ShieldCheckIcon className="h-3 w-3" />
                     Secure
                   </div>

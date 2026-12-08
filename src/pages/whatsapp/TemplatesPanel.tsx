@@ -5,7 +5,10 @@ import {
   useSaveWhatsAppTemplateMutation,
   useDeleteWhatsAppTemplateMutation,
 } from "@/store/api/whatsappApi";
+// EmptyState stays the design-system one: it carries a description and an
+// action button, which dashboardUi's one-line variant does not.
 import { Button, Dialog, DeleteDialog, FormField, FormSection, Input, Textarea, Alert, EmptyState } from "@/design";
+import { Panel } from "@/components/common/dashboardUi";
 import { notify } from "@/utils/notify";
 
 export interface WhatsAppTemplate {
@@ -105,41 +108,40 @@ export default function TemplatesPanel({ templates, loading }: TemplatesPanelPro
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-[15px] font-bold text-gray-900">Message Templates</h3>
-          <p className="text-[11px] text-gray-500">
-            {templates.length} / {MAX_TEMPLATES} used — use <code className="rounded bg-gray-100 px-1">{"{{name}}"}</code> in a message to auto-fill each customer's name.
-          </p>
-        </div>
-        <Button
-          size="sm"
-          leftIcon={<PlusIcon className="h-4 w-4" />}
-          onClick={openCreate}
-          disabled={atCap}
-        >
-          New Template
-        </Button>
-      </div>
-
-      {atCap && (
-        <Alert variant="warning">
-          You've reached the limit of {MAX_TEMPLATES} templates. Delete one below before creating another.
-        </Alert>
-      )}
-
-      {!loading && templates.length === 0 ? (
-        <EmptyState
-          title="No templates yet"
-          description="Create a template to reuse the same message across bulk WhatsApp sends."
-          action={{ label: "New Template", onClick: openCreate }}
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-          {templates.map((t) => (
-            <div key={t.id} className="rounded-card border border-surface-border bg-surface-card p-3.5 shadow-card">
+      <Panel
+        title="Message Templates"
+        trailing={
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] tabular-nums text-gray-500">
+              {templates.length} / {MAX_TEMPLATES} used · <code className="bg-gray-100 px-1">{"{{name}}"}</code> auto-fills each customer's name
+            </span>
+            <Button
+              size="sm"
+              leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
+              onClick={openCreate}
+              disabled={atCap}
+              title={atCap ? `Delete a template first — the limit is ${MAX_TEMPLATES}` : undefined}
+            >
+              New Template
+            </Button>
+          </div>
+        }
+      >
+        {/* The cap is stated in the header, so the banner that repeated it is
+            gone — it was a full-width amber block to say what a disabled button
+            and a "5 / 5 used" counter already said. */}
+        {!loading && templates.length === 0 ? (
+          <EmptyState
+            title="No templates yet"
+            description="Create a template to reuse the same message across bulk WhatsApp sends."
+            action={{ label: "New Template", onClick: openCreate }}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-px bg-gray-100 md:grid-cols-2 2xl:grid-cols-3">
+            {templates.map((t) => (
+              <div key={t.id} className="bg-white p-3">
               <div className="flex items-start justify-between gap-2">
-                <p className="text-[13px] font-bold text-gray-900">{t.name}</p>
+                <p className="text-[12px] font-bold text-gray-900">{t.name}</p>
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
@@ -159,11 +161,12 @@ export default function TemplatesPanel({ templates, loading }: TemplatesPanelPro
                   </button>
                 </div>
               </div>
-              <p className="mt-1.5 whitespace-pre-wrap text-[12px] text-gray-600">{t.message}</p>
-            </div>
-          ))}
-        </div>
-      )}
+              <p className="mt-1 whitespace-pre-wrap text-[11px] leading-snug text-gray-600">{t.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
 
       <Dialog
         open={editorTarget !== null}

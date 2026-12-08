@@ -7,10 +7,9 @@ import {
   useSaveUpiConfigMutation,
 } from "@/store/api/bankingApi";
 import { Button, Dialog, FormField, Input, Alert, EmptyState, LoadingOverlay, useDisclosure } from "@/design";
-import { QrCodeIcon, PencilIcon } from "@heroicons/react/24/outline";
+import { QrCodeIcon, PencilIcon, CheckIcon, ClipboardDocumentIcon } from "@heroicons/react/24/outline";
 import type { UpiConfig, UpiQrData } from "./types";
-
-const API_URL = import.meta.env.VITE_API_URL;
+import { Panel } from "@/components/common/dashboardUi";
 
 interface UpiForm {
   upiId: string;
@@ -103,58 +102,108 @@ export default function UpiTab() {
   if (loading) return <LoadingOverlay label="Loading UPI configuration..." />;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
-        <div>
-          <h3 className="text-[14px] font-bold text-gray-900">UPI Configuration — {selectedBranch?.name}</h3>
-          <p className="mt-0.5 text-[11px] text-gray-400">
-            The UPI ID and display name customers will pay to at this branch.
-          </p>
-        </div>
-        <Button size="sm" variant="outline" leftIcon={<PencilIcon className="h-3.5 w-3.5" />} onClick={openEdit}>
-          {config?.upiId ? "Edit" : "Configure UPI"}
-        </Button>
-      </div>
-
+    <div className="flex flex-col gap-2">
       {!config?.upiId ? (
-        <EmptyState
-          icon={QrCodeIcon}
-          title="No UPI ID configured for this branch"
-          description="Configure a UPI ID to generate a scannable QR code customers can use to pay directly via their own UPI app."
-          action={{ label: "Configure UPI", onClick: openEdit }}
-        />
+        <Panel
+          title={`UPI configuration — ${selectedBranch?.name ?? ""}`}
+          trailing={
+            <Button size="sm" variant="outline" leftIcon={<PencilIcon className="h-3.5 w-3.5" />} onClick={openEdit}>
+              Configure UPI
+            </Button>
+          }
+        >
+          <EmptyState
+            icon={QrCodeIcon}
+            title="No UPI ID configured for this branch"
+            description="Configure a UPI ID to generate a scannable QR code customers can use to pay directly via their own UPI app."
+            action={{ label: "Configure UPI", onClick: openEdit }}
+          />
+        </Panel>
       ) : (
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-gray-200 bg-white p-6">
+        <Panel
+          title={`UPI configuration — ${selectedBranch?.name ?? ""}`}
+          trailing={
+            <Button size="sm" variant="outline" leftIcon={<PencilIcon className="h-3.5 w-3.5" />} onClick={openEdit}>
+              Edit
+            </Button>
+          }
+        >
           {qrLoading ? (
             <LoadingOverlay label="Generating QR code..." className="min-h-[220px]" />
           ) : qrPrompt ? (
-            <Alert variant="warning" title="QR code unavailable">
-              {qrPrompt} Use the "Configure UPI" button above to set a UPI ID first.
-            </Alert>
+            <div className="p-3">
+              <Alert variant="warning" title="QR code unavailable">
+                {qrPrompt} Use the "Configure UPI" button above to set a UPI ID first.
+              </Alert>
+            </div>
           ) : qr ? (
-            <>
+            /* QR beside its details rather than centred alone in a full-width
+               card. The old layout put a 224px square in the middle of a
+               1,900px panel and left the rest blank. */
+            <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-[192px_minmax(0,1fr)]">
               <img
                 src={qr.qrCodeDataUrl}
                 alt={`UPI QR code for ${qr.displayName}`}
-                className="h-56 w-56 rounded-lg border border-gray-100 object-contain shadow-sm"
+                className="h-48 w-48 border border-gray-200 object-contain"
               />
-              <div className="text-center">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">UPI ID</p>
-                <p className="text-[22px] font-black tracking-tight text-gray-900">{qr.upiId}</p>
-                <p className="mt-1 text-[13px] text-gray-500">{qr.displayName}</p>
+              <div className="min-w-0 divide-y divide-gray-100 border border-gray-200">
+                <div className="px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">UPI ID</p>
+                  <div className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 truncate font-mono text-[15px] font-bold text-gray-900">{qr.upiId}</p>
+                    <CopyButton value={qr.upiId} />
+                  </div>
+                </div>
+                <div className="px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Display name</p>
+                  <p className="truncate text-[13px] text-gray-800">{qr.displayName}</p>
+                  <p className="text-[10px] text-gray-400">What customers see in their UPI app</p>
+                </div>
+                <p className="px-3 py-2 text-[10px] leading-relaxed text-gray-400">
+                  A static UPI-intent QR code — scanning it opens the customer's own UPI app to pay your bank directly.
+                  No payment gateway is involved, and there is no live collection tracking beyond what the customer's
+                  own bank or UPI app shows them.
+                </p>
               </div>
-              <p className="max-w-md text-center text-[11px] text-gray-400">
-                This is a static UPI-intent QR code — scanning it opens the customer's own UPI app to complete payment
-                directly with your bank. There is no payment gateway involved and no live collection tracking beyond
-                what the customer's bank/UPI app shows them.
-              </p>
-            </>
+            </div>
           ) : null}
-        </div>
+        </Panel>
       )}
 
       <EditUpiDialog open={editDialog.isOpen} onClose={editDialog.close} form={form} setForm={setForm} saving={saving} formError={formError} onSave={handleSave} />
     </div>
+  );
+}
+
+/**
+ * The UPI ID exists to be typed into other systems, so it gets a copy control
+ * rather than only being displayed. `writeText` rejects outright without a
+ * secure context or clipboard permission, so a failure leaves the label alone
+ * instead of claiming a copy that never happened.
+ */
+function CopyButton({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={`Copy UPI ID ${value}`}
+      className="inline-flex shrink-0 items-center gap-1 border border-gray-200 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 transition hover:bg-gray-50"
+    >
+      {copied ? <CheckIcon className="h-3 w-3 text-emerald-600" /> : <ClipboardDocumentIcon className="h-3 w-3" />}
+      {copied ? "Copied" : "Copy"}
+    </button>
   );
 }
 

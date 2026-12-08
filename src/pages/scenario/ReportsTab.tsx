@@ -9,20 +9,13 @@ import { errorMessage } from "@/utils/apiRequest";
 import { scenariosApi, useGetScenariosQuery } from "@/store/api/scenariosApi";
 import { fmtCategoryValue, SCENARIO_KPIS } from "./scenarioCategories";
 import MobileTableCards from "@/components/common/MobileTableCards";
-import { clampToToday, todayISO } from "@/utils/dates";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
 
 const REPORT_TYPES = [
   { key: "summary", label: "Scenario Summary" },
   { key: "comparison", label: "Scenario Comparison" },
   { key: "branch", label: "Branch Scenario Report" },
   { key: "restaurant", label: "Restaurant Scenario Report" },
-];
-
-const PERIODS = [
-  { key: "currentMonth", label: "Current Month" },
-  { key: "currentQuarter", label: "Current Quarter" },
-  { key: "currentYear", label: "Current Year" },
-  { key: "custom", label: "Custom Range" },
 ];
 
 const localDateStr = (iso: string) => {
@@ -32,21 +25,23 @@ const localDateStr = (iso: string) => {
 
 const MAX_COMPARISON_SCENARIOS = 4;
 
-export default function ReportsTab() {
+export default function ReportsTab({
+  scopeBranchId,
+  period,
+  customFrom,
+  customTo,
+}: {
+  scopeBranchId: string;
+  period: string;
+  customFrom: string;
+  customTo: string;
+}) {
   const { branches } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
   const dispatch = useAppDispatch();
   const restaurantId = user?.restaurantId as number;
 
   const [reportType, setReportType] = useState("summary");
-  const [period, setPeriod] = useState("currentMonth");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
-  // Independent of the global top-nav branch selector — same convention as
-  // the Scenarios tab's own scope dropdown, so a restaurant-wide custom
-  // scenario stays visible here regardless of which branch happens to be
-  // selected in the top nav, and vice versa. Drives "summary"/"comparison".
-  const [scopeBranchId, setScopeBranchId] = useState<string>("restaurant");
   const [selectedScenarioId, setSelectedScenarioId] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
@@ -213,139 +208,133 @@ export default function ReportsTab() {
   const handlePrint = () => window.print();
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-bold text-red-600 print:hidden">
+        <p role="alert" className="border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700 print:hidden">
           {error}
         </p>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <select value={reportType} onChange={(e) => setReportType(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-            {REPORT_TYPES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-          </select>
-
-          {(reportType === "summary" || reportType === "comparison") && (
-            <select
-              value={scopeBranchId}
-              onChange={(e) => setScopeBranchId(e.target.value)}
-              className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-1">
+          {REPORT_TYPES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setReportType(r.key)}
+              className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                reportType === r.key
+                  ? "border-[#b10000] bg-[#b10000] text-white"
+                  : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+              }`}
             >
-              <option value="restaurant">Restaurant-wide (all branches)</option>
-              {(branches || []).map((b: any) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
-          )}
-
-          {(reportType === "summary" || reportType === "restaurant" || reportType === "branch") && (
-            <select
-              value={selectedScenarioId ?? ""}
-              onChange={(e) => setSelectedScenarioId(Number(e.target.value))}
-              className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
-            >
-              {(reportType === "summary" ? scenarios : restaurantScenarios).map((s) => (
-                <option key={s.id} value={s.id}>{reportType === "branch" ? `Apply: ${s.name}` : s.name}</option>
-              ))}
-            </select>
-          )}
-
-          {reportType === "comparison" && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {scenarios.map((s) => {
-                const selected = selectedIds.includes(s.id);
-                const disabled = !selected && selectedIds.length >= MAX_COMPARISON_SCENARIOS;
-                return (
-                  <button
-                    key={s.id} type="button"
-                    disabled={disabled}
-                    title={disabled ? `Up to ${MAX_COMPARISON_SCENARIOS} scenarios can be compared at once — deselect one first` : undefined}
-                    onClick={() => setSelectedIds((prev) => {
-                      if (prev.includes(s.id)) return prev.filter((x) => x !== s.id);
-                      if (prev.length >= MAX_COMPARISON_SCENARIOS) return prev;
-                      return [...prev, s.id];
-                    })}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
-                      selected
-                        ? "border-[#b10000] bg-red-50 text-[#b10000]"
-                        : disabled
-                          ? "cursor-not-allowed border-gray-100 bg-gray-50 text-gray-300"
-                          : "border-gray-200 bg-white text-gray-500"
-                    }`}
-                  >
-                    {s.name}
-                  </button>
-                );
-              })}
-              <span className="text-[10px] font-semibold text-gray-400">{selectedIds.length}/{MAX_COMPARISON_SCENARIOS}</span>
-            </div>
-          )}
-
-          <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-            {PERIODS.map((p) => (
-              <button key={p.key} type="button" onClick={() => setPeriod(p.key)}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${period === p.key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-          {period === "custom" && (
-            <>
-              <input type="date" value={customFrom} max={customTo || todayISO()} onChange={(e) => setCustomFrom(clampToToday(e.target.value))} className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] outline-none" />
-              <span className="text-[11px] text-gray-400">to</span>
-              <input type="date" value={customTo} min={customFrom || undefined} max={todayISO()} onChange={(e) => setCustomTo(clampToToday(e.target.value))} className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] outline-none" />
-            </>
-          )}
+              {r.label}
+            </button>
+          ))}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={handleExportPDF} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> PDF
-          </button>
-          <button type="button" onClick={handleExportExcel} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> Excel
-          </button>
-          <button type="button" onClick={handleExportCSV} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> CSV
-          </button>
-          <button type="button" onClick={handlePrint} className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000]">
-            <PrinterIcon className="h-3.5 w-3.5" /> Print
-          </button>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" onClick={handleExportPDF} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> PDF</button>
+          <button type="button" onClick={handleExportExcel} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> Excel</button>
+          <button type="button" onClick={handleExportCSV} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> CSV</button>
+          <button type="button" onClick={handlePrint} className="flex items-center gap-1 rounded-md bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000]"><PrinterIcon className="h-3 w-3" /> Print</button>
         </div>
       </div>
 
-      {loading && <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">Loading…</div>}
-
-      {!loading && rows.length > 0 && (
-        <div className="space-y-3">
-          <div>
-            <h3 className="text-[16px] font-bold text-gray-900">{reportTitle}</h3>
-            <p className="text-[12px] text-gray-500">{reportSubtitle}</p>
-          </div>
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
-            <MobileTableCards>
-            <table className="w-full text-[12px]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">KPI</th>
-                  {columns.map((c) => <th key={c} className="px-3 py-2 text-right">{c}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.label} className="border-t border-gray-100">
-                    <td className="px-4 py-2 font-medium text-gray-700">{r.label}</td>
-                    {r.values.map((v: number | null, i: number) => (
-                      <td key={i} className="px-3 py-2 text-right text-gray-900">{fmtCategoryValue(v, r.unit)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </MobileTableCards>
-          </div>
+      {/* Which scenario(s) the selected report runs over. */}
+      {reportType === "comparison" ? (
+        <div className="flex flex-wrap items-center gap-1 print:hidden">
+          {scenarios.map((s) => {
+            const selected = selectedIds.includes(s.id);
+            const disabled = !selected && selectedIds.length >= MAX_COMPARISON_SCENARIOS;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                disabled={disabled}
+                title={disabled ? `Up to ${MAX_COMPARISON_SCENARIOS} scenarios can be compared at once — deselect one first` : undefined}
+                onClick={() => setSelectedIds((prev) => {
+                  if (prev.includes(s.id)) return prev.filter((x) => x !== s.id);
+                  if (prev.length >= MAX_COMPARISON_SCENARIOS) return prev;
+                  return [...prev, s.id];
+                })}
+                className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed ${
+                  selected
+                    ? "border-[#b10000] bg-[#b10000] text-white"
+                    : disabled
+                      ? "border-gray-100 bg-gray-50 text-gray-300"
+                      : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                {s.name}
+              </button>
+            );
+          })}
+          <span className="ml-1 text-[10px] font-semibold text-gray-400">
+            {selectedIds.length}/{MAX_COMPARISON_SCENARIOS}
+          </span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+            {reportType === "branch" ? "Apply scenario" : "Scenario"}
+          </label>
+          <select
+            value={selectedScenarioId ?? ""}
+            onChange={(e) => setSelectedScenarioId(Number(e.target.value))}
+            aria-label="Scenario"
+            className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-700 outline-none focus:border-[#b10000]"
+          >
+            {(reportType === "summary" ? scenarios : restaurantScenarios).map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
         </div>
       )}
+
+      <Panel
+        title={reportTitle}
+        trailing={!loading && rows.length > 0 ? <Tally>{rows.length} rows</Tally> : undefined}
+      >
+        {reportSubtitle && (
+          <p className="border-b border-gray-100 px-3 py-1.5 text-[10px] text-gray-500">
+            {reportSubtitle}
+          </p>
+        )}
+
+        {loading && <SkeletonRows count={6} />}
+
+        {!loading && rows.length === 0 && (
+          <EmptyState title="Nothing to report for this type, scope and period." />
+        )}
+
+        {!loading && rows.length > 0 && (
+          <div className="overflow-x-auto">
+            <MobileTableCards>
+              <table className="w-full text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">KPI</th>
+                    {columns.map((c) => <th key={c} className="px-3 py-1.5 text-right">{c}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.label} className="border-t border-gray-100 transition-colors hover:bg-gray-50/70">
+                      <td className="px-3 py-1.5 font-semibold text-gray-800">{r.label}</td>
+                      {r.values.map((v: number | null, i: number) => (
+                        <td key={i} className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                          {fmtCategoryValue(v, r.unit)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </MobileTableCards>
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

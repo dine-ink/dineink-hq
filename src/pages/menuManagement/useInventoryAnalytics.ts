@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { recipeCost, rowCost } from "./recipeCost";
 
 /**
  * Every figure Menu Management derives from its bills, menu items, ingredient
@@ -15,6 +16,14 @@ import { useMemo } from "react";
  * still owns loading; this only shapes what it loaded. That is also what makes
  * it testable without mounting anything, which none of this arithmetic was
  * before.
+ *
+ * The recipe arithmetic is NOT here. The same unit conversion was copy-pasted
+ * three times inside this file alone -- and each copy had drifted: one knew
+ * about "piece", the others did not; all three fell through to qty x price for
+ * a pairing they could not convert, which overstates grams-against-a-Litre-
+ * price by a thousand. Counting the Item Mapping tab's two, the app had five
+ * copies of "what does this recipe cost" and they disagreed. They now all call
+ * ./recipeCost.
  */
 
 export interface InventoryAnalytics {
@@ -30,8 +39,75 @@ export interface InventoryAnalytics {
   avgProfitMargin: string;
   totalConsumptionValue: number;
   inventoryValue: number;
-  /** Also pre-formatted: `.toFixed(2)`. */
+  /**
+   * Also pre-formatted: `.toFixed(2)`, or `TURNOVER_NOT_COMPUTABLE` when there
+   * is no stock to divide by. See `formatTurnover`.
+   */
   inventoryTurnover: string;
+}
+
+/**
+ * What the turnover tile shows when the ratio has no meaning.
+ *
+ * Exported so a caller can tell "not computable" from a real figure without
+ * string-matching an em dash it did not write.
+ */
+export const TURNOVER_NOT_COMPUTABLE = "—";
+
+/**
+ * Consumption against stock on hand.
+ *
+ * The divisor was `Math.max(inventoryValue, 1)`. A branch holding no stock
+ * therefore divided by a fictional ₹1 and reported its entire consumption as a
+ * multiple -- an empty store room reading "12.00x" -- because the floor was
+ * there to avoid Infinity, not to answer the question. No stock is not
+ * computable, which is not the same as no turnover: consumption of nothing
+ * against real stock is a genuine `0.00` and still prints as one.
+ */
+export function formatTurnover(
+  consumptionValue: number,
+  stockValue: number,
+): string {
+  return stockValue > 0
+    ? (consumptionValue / stockValue).toFixed(2)
+    : TURNOVER_NOT_COMPUTABLE;
+}
+
+/**
+ * Each row's share of the set it is charted beside, as `usage`.
+ *
+ * Analytics computed this across every tracked ingredient and only then
+ * filtered the list by category, while Recharts renormalises whatever slices
+ * it is handed to 100%. With a category selected, the legend quoted share of
+ * everything and the wedge next to it drew share of the category -- two
+ * different numbers for the same ingredient, side by side. The share is always
+ * of the rows passed in, so the caller filters first and the two agree.
+ */
+export function usageShares(rows: any[]): any[] {
+  const totalUsage = rows.reduce(
+    (sum: number, row: any) => sum + Number(row.consumed || 0),
+    0,
+  );
+  return rows.map((row: any) => ({
+    ...row,
+    // Deliberately unrounded. Rounding here sent every ingredient under half a
+    // percent to exactly 0, which drew a zero-width slice that still held a
+    // legend row reading "0%". Rounding belongs in formatUsagePct, where the
+    // number is printed.
+    usage: totalUsage > 0 ? (Number(row.consumed || 0) / totalUsage) * 100 : 0,
+  }));
+}
+
+/**
+ * A `usage` share as it is printed, to one decimal.
+ *
+ * A slice that exists must not read as nothing, so anything below the decimal
+ * floor says it is small rather than rounding itself out of existence.
+ */
+export function formatUsagePct(pct: number): string {
+  const n = Number(pct) || 0;
+  if (n > 0 && n < 0.1) return "<0.1";
+  return n.toFixed(1);
 }
 
 export function useInventoryAnalytics(
@@ -72,29 +148,21 @@ export function useInventoryAnalytics(
           }
           const mappingQty = Number(mapping.quantity || 0);
           const usedQty = mappingQty * quantitySold;
-          const price = Number(ingredient.pricePerUnit || 0);
-          let cost = 0;
-          const mappingUnit = mapping.unit?.toLowerCase();
-          const ingredientUnit = ingredient.unit?.toLowerCase();
-          if (mappingUnit === ingredientUnit) {
-            cost = usedQty * price;
-          } else if (
-            ingredientUnit === "kg" &&
-            (mappingUnit === "gram" || mappingUnit === "gm")
-          ) {
-            cost = (usedQty / 1000) * price;
-          } else if (ingredientUnit === "litre" && mappingUnit === "ml") {
-            cost = (usedQty / 1000) * price;
-          } else {
-            cost = usedQty * price;
-          }
+          const cost = rowCost(
+            { ...mapping, quantity: usedQty, ingredient },
+            allIngredients,
+          );
           ingredientConsumptionMap[key].consumed += usedQty;
           ingredientConsumptionMap[key].totalCost += cost;
         });
       });
     });
     return Object.values(ingredientConsumptionMap);
-  }, [bills, menuItems]);
+    // allIngredients belongs here now that costing prices against the live
+    // list: without it, repricing an ingredient would leave every consumption
+    // figure on the Analytics tab costed at the old price until a bill or a
+    // menu item happened to change.
+  }, [bills, menuItems, allIngredients]);
 
   const avgFoodCost = (() => {
     // Items with no price set contribute nothing to the sum, so they must
@@ -105,32 +173,8 @@ export function useInventoryAnalytics(
     mappedMenuItems.forEach((item: any) => {
       const sellingPrice = Number(item.price || 0);
       if (sellingPrice <= 0) return;
-      const recipeCost = (item.menuItemIngredients || []).reduce(
-        (sum: number, mapping: any) => {
-          const ingredient = mapping.ingredient;
-          if (!ingredient) return sum;
-          const qty = Number(mapping.quantity || 0);
-          const price = Number(ingredient.pricePerUnit || 0);
-          const mappingUnit = mapping.unit?.toLowerCase();
-          const ingredientUnit = ingredient.unit?.toLowerCase();
-          let cost = 0;
-          if (mappingUnit === ingredientUnit) {
-            cost = qty * price;
-          } else if (
-            ingredientUnit === "kg" &&
-            (mappingUnit === "gram" || mappingUnit === "gm")
-          ) {
-            cost = (qty / 1000) * price;
-          } else if (ingredientUnit === "litre" && mappingUnit === "ml") {
-            cost = (qty / 1000) * price;
-          } else {
-            cost = qty * price;
-          }
-          return sum + cost;
-        },
-        0,
-      );
-      totalFoodCostPct += (recipeCost / sellingPrice) * 100;
+      const cost = recipeCost(item.menuItemIngredients || [], allIngredients);
+      totalFoodCostPct += (cost / sellingPrice) * 100;
       pricedItemCount++;
     });
     return pricedItemCount > 0
@@ -141,44 +185,11 @@ export function useInventoryAnalytics(
   const avgRecipeCost =
     mappedItems.length > 0
       ? (
-          mappedItems.reduce((acc: number, item: any) => {
-            const total = (item.menuItemIngredients || []).reduce(
-              (sum: number, mapping: any) => {
-                const ingredient = mapping.ingredient;
-                if (!ingredient) return sum;
-                const qty = Number(mapping.quantity || 0);
-                const price = Number(ingredient.pricePerUnit || 0);
-                const mappingUnit = mapping.unit?.toLowerCase()?.trim();
-                const ingredientUnit = ingredient.unit?.toLowerCase()?.trim();
-                let cost = 0;
-                /* SAME UNIT */
-                if (mappingUnit === ingredientUnit) {
-                  cost = qty * price;
-                } else if (
-                  /* KG -> GRAM */
-                  ingredientUnit === "kg" &&
-                  (mappingUnit === "gram" || mappingUnit === "gm")
-                ) {
-                  cost = (qty / 1000) * price;
-                } else if (ingredientUnit === "litre" && mappingUnit === "ml") {
-                  /* LITRE -> ML */
-                  cost = (qty / 1000) * price;
-                } else if (
-                  /* PIECE */
-                  ingredientUnit === "piece" &&
-                  (mappingUnit === "piece" || mappingUnit === "pc")
-                ) {
-                  cost = qty * price;
-                } else {
-                  /* FALLBACK */
-                  cost = qty * price;
-                }
-                return sum + Number(cost || 0);
-              },
-              0,
-            );
-            return acc + Number(total || 0);
-          }, 0) / mappedItems.length
+          mappedItems.reduce(
+            (acc: number, item: any) =>
+              acc + recipeCost(item.menuItemIngredients || [], allIngredients),
+            0,
+          ) / mappedItems.length
         ).toFixed(0)
       : 0;
 
@@ -195,9 +206,10 @@ export function useInventoryAnalytics(
     return acc + Number(item.quantity || 0) * Number(item.pricePerUnit || 0);
   }, 0);
 
-  const inventoryTurnover = (
-    totalConsumptionValue / Math.max(inventoryValue, 1)
-  ).toFixed(2);
+  const inventoryTurnover = formatTurnover(
+    totalConsumptionValue,
+    inventoryValue,
+  );
 
   return {
     ingredientAnalytics,

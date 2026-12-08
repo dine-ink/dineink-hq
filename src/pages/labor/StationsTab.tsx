@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
-import { Alert, Button, Dialog, FormField, Input, Select } from "@/design";
+import { PlusIcon, TrashIcon, Squares2X2Icon, WrenchScrewdriverIcon } from "@heroicons/react/24/outline";
+import { Alert, Button, Dialog, FormField } from "@/design";
 import { useGetEquipmentQuery } from "@/store/api/operationsApi";
-import { CHART_CARD } from "./laborCategories";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
 import { useLaborQuery, useLaborScope } from "./useLaborApi";
 import MobileTableCards from "@/components/common/MobileTableCards";
 import { confirmAction } from "@/utils/confirmAction";
@@ -12,6 +12,31 @@ import { nonNegative } from "@/utils/numberInput";
 // throughput ceiling, and which equipment feeds each one. This is the table
 // everything else on the page depends on — with no stations there is no
 // workload model, only an order count.
+
+/**
+ * Control styling, local on purpose.
+ *
+ * @/design's <Input> is h-10/14px and <Button size="sm"> is h-8 with a shadow —
+ * a third taller than the panel headers and table rows they sit in here. A
+ * className cannot shrink them either: Tailwind emits `.h-10` after `.h-7`, so
+ * the taller rule wins wherever both are present on one element. The dense
+ * pages (menuManagement's tabs) style native controls directly for the same
+ * reason, and these match them.
+ *
+ * FIELD carries no width for the same ordering reason: `.w-full` is emitted
+ * after every numeric width, so a `w-24` appended to it would be ignored.
+ */
+const FIELD =
+  "h-7 border border-gray-200 bg-white px-2 text-[12px] text-gray-900 outline-none focus:border-[#b10000] disabled:opacity-50";
+const FIELD_FULL = `${FIELD} w-full`;
+const HEAD_BTN =
+  "flex items-center gap-1 border border-gray-200 px-2 py-1 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-40";
+const HEAD_BTN_PRIMARY =
+  "flex items-center gap-1 bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000] disabled:opacity-40";
+const TH = "whitespace-nowrap px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-500";
+// A figure and the word above it must line up on the same edge, or the column
+// stops reading as a column — so the header carries the alignment too.
+const TH_NUM = `${TH} text-right`;
 
 interface Station {
   stationId: number;
@@ -36,16 +61,13 @@ interface EquipmentRow {
   isActive: boolean;
 }
 
-const emptyForm = { name: "", code: "", utilizationFactor: "", capacityPerHour: "", sortOrder: "" };
+const emptyForm = { name: "", code: "", utilizationFactor: "", capacityPerHour: "", sortOrder: "", isActive: "active" };
 
 export default function StationsTab() {
   const { restaurantId, branchId, request } = useLaborScope();
 
   const stationsPath = restaurantId && branchId ? `/${restaurantId}/${branchId}/stations?includeInactive=true` : null;
   const { data: stations, loading, error, reload } = useLaborQuery<Station[]>(stationsPath);
-
-  // Bumped after a write to re-pull the equipment list, which lives outside the
-  // labor namespace and so isn't covered by useLaborQuery's own reload().
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Station | null>(null);
@@ -54,10 +76,6 @@ export default function StationsTab() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Equipment belongs to its own module, so the LIST comes from /api/equipment
-  // directly; only the station link and items/hour rate are written through the
-  // labor namespace (assignEquipmentToStationService, which enforces that a unit
-  // and its station are at the same branch).
   // Equipment belongs to its own module, so the LIST comes from /api/equipment
   // directly; only the station link and items/hour rate are written through the
   // labor namespace (assignEquipmentToStationService, which enforces that a unit
@@ -115,6 +133,7 @@ export default function StationsTab() {
       utilizationFactor: station.utilizationFactor != null ? String(station.utilizationFactor) : "",
       capacityPerHour: station.capacityPerHour != null ? String(station.capacityPerHour) : "",
       sortOrder: String(station.sortOrder),
+      isActive: station.isActive ? "active" : "inactive",
     });
     setActionError(null);
     setDialogOpen(true);
@@ -131,6 +150,11 @@ export default function StationsTab() {
         sortOrder: form.sortOrder === "" ? 0 : Number(form.sortOrder),
       };
       if (editing) {
+        // Status travels with the rest of the draft. It used to PUT the moment
+        // the select changed, while every other field here waited for this
+        // button — so flipping a station inactive and then pressing Cancel had
+        // already done it, with nothing on screen saying so.
+        payload.isActive = form.isActive === "active";
         await request(`/stations/${editing.stationId}`, { method: "PUT", body: JSON.stringify(payload) });
       } else {
         // code is only settable at creation — see updateStationService's comment
@@ -215,25 +239,7 @@ export default function StationsTab() {
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-[15px] font-bold text-gray-900">Kitchen Stations</h3>
-          <p className="mt-0.5 max-w-3xl text-[11px] text-gray-500">
-            A station is a place where work happens — grill, fryer, tandoor, the pass. Splitting workload by
-            station is what lets the plan tell an equipment ceiling apart from a staffing shortage.
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Button variant="outline" size="sm" onClick={seed} loading={busy}>
-            Add starter stations
-          </Button>
-          <Button size="sm" leftIcon={<PlusIcon className="h-4 w-4" />} onClick={openCreate}>
-            New station
-          </Button>
-        </div>
-      </div>
-
+    <div className="space-y-2">
       {notice && (
         <Alert variant="success" onDismiss={() => setNotice(null)}>
           {notice}
@@ -246,118 +252,131 @@ export default function StationsTab() {
       )}
       {error && <Alert variant="danger" title="Could not load stations">{error}</Alert>}
 
-      {loading && (
-        <div className="flex h-32 items-center justify-center text-[12px] text-gray-400">Loading stations…</div>
-      )}
+      <Panel
+        title="Kitchen Stations"
+        icon={Squares2X2Icon}
+        trailing={
+          <div className="flex items-center gap-1.5">
+            {stations && stations.length > 0 && <Tally>{stations.length}</Tally>}
+            <button type="button" onClick={seed} disabled={busy} className={HEAD_BTN}>
+              Add starter stations
+            </button>
+            <button type="button" onClick={openCreate} disabled={busy} className={HEAD_BTN_PRIMARY}>
+              <PlusIcon className="h-3 w-3" aria-hidden="true" /> New station
+            </button>
+          </div>
+        }
+      >
+        {/* The tab's own <h3> is gone — the panel header is the heading now —
+            but this sentence is the only place that says why stations exist at
+            all, so it stays as a line of the panel rather than a title block. */}
+        <p className="border-b border-gray-100 px-3 py-1.5 text-[11px] text-gray-500">
+          A station is a place where work happens — grill, fryer, tandoor, the pass. Splitting workload by
+          station is what lets the plan tell an equipment ceiling apart from a staffing shortage.
+        </p>
 
-      {!loading && stations && stations.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-200 bg-gray-50 py-12 text-center">
-          <p className="text-[13px] font-semibold text-gray-700">No stations yet</p>
-          <p className="max-w-md text-[11px] text-gray-500">
-            "Add starter stations" creates a common set (prep, grill, fryer, curry, tandoor, pass) you can then
-            rename or delete. Nothing is created automatically — a guessed layout would make every labor
-            standard entered against it wrong.
-          </p>
-        </div>
-      )}
+        {loading && <SkeletonRows count={4} />}
 
-      {!loading && stations && stations.length > 0 && (
-        <div className={CHART_CARD}>
+        {!loading && stations && stations.length === 0 && (
+          <EmptyState title={'No stations yet. "Add starter stations" creates a common set (prep, grill, fryer, curry, tandoor, pass) you can then rename or delete. Nothing is created automatically — a guessed layout would make every labor standard entered against it wrong.'} />
+        )}
+
+        {!loading && stations && stations.length > 0 && (
           <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="min-w-full text-[12px]">
-              <thead className="bg-gray-50">
-                <tr className="border-b border-gray-100">
-                  {[
-                    "Station",
-                    "Code",
-                    "Productive time",
-                    "Throughput ceiling",
-                    "Equipment",
-                    "Standards",
-                    "Trained staff",
-                    "",
-                  ].map((h) => (
-                    <th
-                      key={h}
-                      className="whitespace-nowrap px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {stations.map((s) => (
-                  <tr
-                    key={s.stationId}
-                    className={`border-b border-gray-50 ${s.isActive ? "" : "bg-gray-50/60 opacity-60"}`}
-                  >
-                    <td className="px-4 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(s)}
-                        className="text-left font-semibold text-gray-900 hover:text-[#b10000]"
-                      >
-                        {s.name}
-                      </button>
-                      {!s.isActive && <span className="ml-2 text-[10px] text-gray-400">(inactive)</span>}
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-[11px] text-gray-500">{s.code}</td>
-                    <td className="px-4 py-2.5 text-gray-700">
-                      {s.utilizationFactor != null ? (
-                        <>
-                          {Math.round(s.utilizationFactor * 100)}%
-                          <span className="ml-1 text-[10px] text-gray-400">
-                            ({Math.round(s.utilizationFactor * 60)} min/hr)
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-[10px] text-gray-400">branch default</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {s.capacityPerHour != null ? (
-                        <span className="font-semibold text-gray-900">{s.capacityPerHour}/hr</span>
-                      ) : s.equipmentItemsPerHour != null ? (
-                        <>
-                          <span className="font-semibold text-gray-900">{s.equipmentItemsPerHour}/hr</span>
-                          <span className="ml-1 text-[10px] text-gray-400">from equipment</span>
-                        </>
-                      ) : (
-                        <span className="text-[10px] text-amber-600">not set — no bottleneck detection</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5 text-gray-500">{s.equipmentCount || "—"}</td>
-                    <td className="px-4 py-2.5">
-                      <span className={s.standardsCount > 0 ? "text-gray-700" : "text-amber-600"}>
-                        {s.standardsCount || "none"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className={s.skilledStaffCount > 0 ? "text-gray-700" : "text-amber-600"}>
-                        {s.skilledStaffCount || "none"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => remove(s)}
-                        disabled={busy}
-                        className="rounded-lg p-1.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
-                        aria-label={`Delete ${s.name}`}
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                      </button>
-                    </td>
+              <table className="min-w-full text-[12px]">
+                <thead className="bg-gray-50">
+                  <tr className="border-b border-gray-200">
+                    <th className={TH}>Station</th>
+                    <th className={TH}>Code</th>
+                    <th className={TH_NUM}>Productive time</th>
+                    <th className={TH_NUM}>Throughput ceiling</th>
+                    <th className={TH_NUM}>Equipment</th>
+                    <th className={TH_NUM}>Standards</th>
+                    <th className={TH_NUM}>Trained staff</th>
+                    <th className={TH} />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {stations.map((s) => (
+                    <tr key={s.stationId}>
+                      <td className="px-3 py-1.5">
+                        <span className="flex items-center gap-1.5">
+                          {/* Inactive used to wash the whole row out with a tint and
+                              60% opacity — a row of unreadable figures to say one
+                              thing. A dot says it at the start of the row and leaves
+                              the numbers legible. */}
+                          <span
+                            className={`h-2 w-2 shrink-0 ${s.isActive ? "bg-emerald-500" : "bg-gray-300"}`}
+                            aria-hidden="true"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => openEdit(s)}
+                            className="text-left font-semibold text-gray-900 hover:text-[#b10000]"
+                          >
+                            {s.name}
+                          </button>
+                          {!s.isActive && <span className="text-[10px] text-gray-400">(inactive)</span>}
+                        </span>
+                      </td>
+                      <td className="px-3 py-1.5 font-mono text-[11px] text-gray-500">{s.code}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-gray-700">
+                        {s.utilizationFactor != null ? (
+                          <>
+                            {Math.round(s.utilizationFactor * 100)}%
+                            <span className="ml-1 text-[10px] text-gray-400">
+                              ({Math.round(s.utilizationFactor * 60)} min/hr)
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-[10px] text-gray-400">branch default</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">
+                        {s.capacityPerHour != null ? (
+                          <span className="font-semibold text-gray-900">{s.capacityPerHour}/hr</span>
+                        ) : s.equipmentItemsPerHour != null ? (
+                          <>
+                            <span className="font-semibold text-gray-900">{s.equipmentItemsPerHour}/hr</span>
+                            <span className="ml-1 text-[10px] text-gray-400">from equipment</span>
+                          </>
+                        ) : (
+                          <span className="text-[10px] text-amber-600">not set — no bottleneck detection</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-gray-500">
+                        {s.equipmentCount || "—"}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">
+                        <span className={s.standardsCount > 0 ? "text-gray-700" : "text-amber-600"}>
+                          {s.standardsCount || "none"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">
+                        <span className={s.skilledStaffCount > 0 ? "text-gray-700" : "text-amber-600"}>
+                          {s.skilledStaffCount || "none"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-1.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => remove(s)}
+                          disabled={busy}
+                          className="p-1 text-gray-400 transition hover:text-red-600 disabled:opacity-40"
+                          aria-label={`Delete ${s.name}`}
+                        >
+                          <TrashIcon className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
-        </div>
-      )}
+        )}
+      </Panel>
 
       {!loading && stations && stations.length > 0 && totalStandards === 0 && (
         <Alert variant="warning" title="No labor standards yet">
@@ -376,98 +395,94 @@ export default function StationsTab() {
       </Alert>
 
       {/* EQUIPMENT → STATION */}
-      <div className="pt-2">
-        <h3 className="text-[15px] font-bold text-gray-900">Equipment Throughput</h3>
-        <p className="mt-0.5 max-w-3xl text-[11px] text-gray-500">
-          Assign each machine to the station it feeds and record how many items it sustains per hour. This is a
-          rate, not a batch size — an oven that fits 6 pizzas and takes 12 minutes a batch sustains 30/hour, not
-          6.
-        </p>
-      </div>
-
       {equipmentError && (
         <Alert variant="warning" title="Could not load equipment">
           {equipmentError}
         </Alert>
       )}
 
-      {equipment && equipment.length === 0 && (
-        <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 py-8 text-center text-[12px] text-gray-400">
-          No equipment recorded for this branch yet — add it on the Equipment page first.
-        </div>
-      )}
+      <Panel
+        title="Equipment Throughput"
+        icon={WrenchScrewdriverIcon}
+        trailing={equipment && equipment.length > 0 ? <Tally>{equipment.filter((e) => e.isActive).length}</Tally> : undefined}
+      >
+        <p className="border-b border-gray-100 px-3 py-1.5 text-[11px] text-gray-500">
+          Assign each machine to the station it feeds and record how many items it sustains per hour. This is a
+          rate, not a batch size — an oven that fits 6 pizzas and takes 12 minutes a batch sustains 30/hour, not
+          6.
+        </p>
 
-      {equipment && equipment.length > 0 && (
-        <div className={CHART_CARD}>
+        {equipment && equipment.length === 0 && (
+          <EmptyState title="No equipment recorded for this branch yet — add it on the Equipment page first." />
+        )}
+
+        {equipment && equipment.length > 0 && (
           <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="min-w-full text-[12px]">
-              <thead className="bg-gray-50">
-                <tr className="border-b border-gray-100">
-                  {["Equipment", "Category", "Station", "Sustained items/hr"].map((h) => (
-                    <th
-                      key={h}
-                      className="whitespace-nowrap px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {equipment
-                  .filter((e) => e.isActive)
-                  .map((e) => (
-                    <tr key={e.id} className="border-b border-gray-50">
-                      <td className="px-4 py-2 font-semibold text-gray-900">{e.name}</td>
-                      <td className="px-4 py-2 text-gray-500">{e.category || "—"}</td>
-                      <td className="px-4 py-2">
-                        <select
-                          value={e.stationId ?? ""}
-                          disabled={busy}
-                          onChange={(ev) =>
-                            updateEquipmentLink(e, {
-                              stationId: ev.target.value === "" ? null : Number(ev.target.value),
-                            })
-                          }
-                          className="w-40 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] outline-none focus:border-red-400 disabled:opacity-50"
-                        >
-                          <option value="">Not assigned</option>
-                          {(stations || [])
-                            .filter((s) => s.isActive)
-                            .map((s) => (
-                              <option key={s.stationId} value={s.stationId}>
-                                {s.name}
-                              </option>
-                            ))}
-                        </select>
-                      </td>
-                      <td className="px-4 py-2">
-                        <input
-                          type="number" {...nonNegative}
-                          min={0}
-                          step={1}
-                          defaultValue={e.itemsPerHour ?? ""}
-                          disabled={busy}
-                          onBlur={(ev) => {
-                            const raw = ev.target.value;
-                            const next = raw === "" ? null : Number(raw);
-                            if (next === (e.itemsPerHour ?? null)) return;
-                            updateEquipmentLink(e, { itemsPerHour: next });
-                          }}
-                          placeholder="not set"
-                          className="w-28 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] outline-none focus:border-red-400 disabled:opacity-50"
-                          aria-label={`Items per hour for ${e.name}`}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+              <table className="min-w-full text-[12px]">
+                <thead className="bg-gray-50">
+                  <tr className="border-b border-gray-200">
+                    <th className={TH}>Equipment</th>
+                    <th className={TH}>Category</th>
+                    <th className={TH}>Station</th>
+                    <th className={TH_NUM}>Sustained items/hr</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {equipment
+                    .filter((e) => e.isActive)
+                    .map((e) => (
+                      <tr key={e.id}>
+                        <td className="px-3 py-1.5 font-semibold text-gray-900">{e.name}</td>
+                        <td className="px-3 py-1.5 text-gray-500">{e.category || "—"}</td>
+                        <td className="px-3 py-1.5">
+                          <select
+                            value={e.stationId ?? ""}
+                            disabled={busy}
+                            onChange={(ev) =>
+                              updateEquipmentLink(e, {
+                                stationId: ev.target.value === "" ? null : Number(ev.target.value),
+                              })
+                            }
+                            className={`${FIELD} w-40`}
+                            aria-label={`Station for ${e.name}`}
+                          >
+                            <option value="">Not assigned</option>
+                            {(stations || [])
+                              .filter((s) => s.isActive)
+                              .map((s) => (
+                                <option key={s.stationId} value={s.stationId}>
+                                  {s.name}
+                                </option>
+                              ))}
+                          </select>
+                        </td>
+                        <td className="px-3 py-1.5 text-right">
+                          <input
+                            type="number" {...nonNegative}
+                            min={0}
+                            step={1}
+                            defaultValue={e.itemsPerHour ?? ""}
+                            disabled={busy}
+                            onBlur={(ev) => {
+                              const raw = ev.target.value;
+                              const next = raw === "" ? null : Number(raw);
+                              if (next === (e.itemsPerHour ?? null)) return;
+                              updateEquipmentLink(e, { itemsPerHour: next });
+                            }}
+                            placeholder="not set"
+                            className={`${FIELD} w-24 text-right tabular-nums`}
+                            aria-label={`Items per hour for ${e.name}`}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
-        </div>
-      )}
+        )}
+      </Panel>
 
       <Dialog
         open={dialogOpen}
@@ -475,19 +490,23 @@ export default function StationsTab() {
         title={editing ? `Edit ${editing.name}` : "New kitchen station"}
         footer={
           <>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={save} loading={busy} disabled={!form.name.trim()}>
+            <Button size="sm" onClick={save} loading={busy} disabled={!form.name.trim()}>
               {editing ? "Save changes" : "Create station"}
             </Button>
           </>
         }
       >
-        <div className="space-y-3">
+        {/* FormField still wraps each control: it is what pairs the label's
+            htmlFor with the control's id. Only the control itself is native, so
+            the field heights match the tables behind the dialog. */}
+        <div className="space-y-2">
           {actionError && <Alert variant="danger">{actionError}</Alert>}
           <FormField label="Station name" required>
-            <Input
+            <input
+              className={FIELD_FULL}
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder="e.g. Tandoor"
@@ -498,7 +517,8 @@ export default function StationsTab() {
               label="Code"
               helperText="Uppercase key used to match labor standards. Leave blank to derive it from the name. Cannot be changed later."
             >
-              <Input
+              <input
+                className={FIELD_FULL}
                 value={form.code}
                 onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
                 placeholder="TANDOOR"
@@ -509,7 +529,8 @@ export default function StationsTab() {
             label="Productive time factor"
             helperText="Fraction of the hour a person here is actually producing food. Blank inherits the branch default. 0.75 = 45 min/hr."
           >
-            <Input
+            <input
+              className={`${FIELD_FULL} tabular-nums`}
               type="number" {...nonNegative}
               min={0.1}
               max={1}
@@ -523,7 +544,8 @@ export default function StationsTab() {
             label="Throughput ceiling (items/hr)"
             helperText="Physical output limit of the station itself. Blank = derive from linked equipment, or make no assessment."
           >
-            <Input
+            <input
+              className={`${FIELD_FULL} tabular-nums`}
               type="number" {...nonNegative}
               min={1}
               step={1}
@@ -533,7 +555,8 @@ export default function StationsTab() {
             />
           </FormField>
           <FormField label="Display order" helperText="Lower numbers appear first.">
-            <Input
+            <input
+              className={`${FIELD_FULL} tabular-nums`}
               type="number" {...nonNegative}
               min={0}
               step={1}
@@ -544,28 +567,14 @@ export default function StationsTab() {
           </FormField>
           {editing && (
             <FormField label="Status">
-              <Select
-                value={editing.isActive ? "active" : "inactive"}
-                onChange={async (e) => {
-                  const isActive = e.target.value === "active";
-                  setBusy(true);
-                  try {
-                    await request(`/stations/${editing.stationId}`, {
-                      method: "PUT",
-                      body: JSON.stringify({ isActive }),
-                    });
-                    setEditing({ ...editing, isActive });
-                    reload();
-                  } catch (err: any) {
-                    setActionError(err.message);
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+              <select
+                className={FIELD_FULL}
+                value={form.isActive}
+                onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.value }))}
               >
                 <option value="active">Active</option>
                 <option value="inactive">Inactive (excluded from plans)</option>
-              </Select>
+              </select>
             </FormField>
           )}
         </div>

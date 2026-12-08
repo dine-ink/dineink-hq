@@ -217,3 +217,41 @@ export const fmtCategoryValue = (
   if (unit === "count") return String(Math.round(value));
   return `₹${Math.round(value).toLocaleString("en-IN")}`;
 };
+
+/**
+ * Variance status as a signal, not a fill — a dot and coloured text, so the
+ * 25-row variance table stays white instead of carrying a column of pills.
+ */
+export const VARIANCE_STATUS_STYLES: Record<string, { text: string; dot: string; label: string }> = {
+  "on-track": { text: "text-emerald-700", dot: "bg-emerald-600", label: "On track" },
+  warning: { text: "text-amber-700", dot: "bg-amber-500", label: "Warning" },
+  critical: { text: "text-red-700", dot: "bg-red-600", label: "Critical" },
+  "no-data": { text: "text-gray-500", dot: "bg-gray-400", label: "No data" },
+};
+
+export const varianceStatusOf = (status: string) =>
+  VARIANCE_STATUS_STYLES[status] || VARIANCE_STATUS_STYLES["no-data"];
+
+/** A budget's own lifecycle, separate from how it is performing. */
+export const BUDGET_STATUS_STYLES: Record<string, { text: string; dot: string }> = {
+  DRAFT: { text: "text-gray-600", dot: "bg-gray-400" },
+  PUBLISHED: { text: "text-emerald-700", dot: "bg-emerald-600" },
+  ARCHIVED: { text: "text-amber-700", dot: "bg-amber-500" },
+};
+
+export const signedText = (value: number | null | undefined) =>
+  value == null ? "text-gray-500" : value >= 0 ? "text-emerald-700" : "text-red-700";
+
+export const fmtSignedPercentage = (value: number | null | undefined, digits = 1) =>
+  value == null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(digits)}%`;
+
+/** The three periods every budget tab supports; Overview and Reports add a custom range. */
+export const BUDGET_PERIODS = [
+  { key: "currentMonth", label: "Current Month" },
+  { key: "currentQuarter", label: "Current Quarter" },
+  { key: "currentYear", label: "Current Year" },
+];
+
+/** The shared form-control look for this module's budget forms. */
+export const FIELD_CLASS =
+  "w-full rounded-md border border-gray-200 bg-white text-[12px] text-gray-900 outline-none transition focus:border-[#b10000]";

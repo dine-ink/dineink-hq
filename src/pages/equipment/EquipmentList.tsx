@@ -35,6 +35,7 @@ import {
 } from "@/design";
 import { notify } from "@/utils/notify";
 import { nonNegative } from "@/utils/numberInput";
+import { Panel } from "@/components/common/dashboardUi";
 
 
 interface EmiScheduleRef {
@@ -117,32 +118,95 @@ const blankForm: EquipmentFormState = {
 
 // Same date-formatting convention already used across the app (see
 // Vendors.tsx / DiscountCodesTab.tsx-style pages): en-IN locale, short month.
-const formatDate = (value: string | null) =>
-  value
-    ? new Date(value).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "—";
+// An unparseable value renders the same dash as an absent one rather than the
+// literal string "Invalid Date".
+const formatDate = (value: string | null) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? "—"
+    : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+};
 
 const formatCurrency = (value: number | null) =>
   value != null ? `₹${Number(value).toLocaleString("en-IN")}` : "—";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-// Shared "how urgent is this date" rule — drives both the StatusChip color in
-// the Warranty Expiry / Next Maintenance columns and the KPI counts above the
-// table, so the two never disagree: past -> danger, within 30 days ->
+/**
+ * Whole days from today until `value`, by the calendar rather than the clock.
+ *
+ * A warranty date arrives as "2026-09-18", which `new Date` reads as UTC
+ * midnight, while `Date.now()` is a real instant — so in IST the two are 5½
+ * hours out and a date expiring today landed on `Math.ceil(-0.2)`, which is
+ * `-0`, and `-0 < 0` is false. Both sides are reduced to local calendar days
+ * first, so "expires today" is exactly 0 and the boundary is not a matter of
+ * what time anyone opens the page.
+ */
+function daysUntil(value: string): number | null {
+  const target = new Date(value);
+  if (Number.isNaN(target.getTime())) return null;
+  const startOfTargetDay = new Date(
+    target.getUTCFullYear(),
+    target.getUTCMonth(),
+    target.getUTCDate(),
+  ).getTime();
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return Math.round((startOfTargetDay - startOfToday) / MS_PER_DAY);
+}
+
+// Shared "how urgent is this date" rule — drives both the colour in the
+// Warranty Expiry / Next Maintenance columns and the KPI counts above the
+// table, so the two never disagree: past -> danger, today or within 30 days ->
 // warning, further out -> success, no date set -> null (render a plain dash).
 function dateUrgency(value: string | null): ChipStatus | null {
   if (!value) return null;
-  const target = new Date(value).getTime();
-  if (Number.isNaN(target)) return null;
-  const daysLeft = Math.ceil((target - Date.now()) / MS_PER_DAY);
+  const daysLeft = daysUntil(value);
+  if (daysLeft === null) return null;
   if (daysLeft < 0) return "danger";
   if (daysLeft <= 30) return "warning";
   return "success";
+}
+
+const URGENCY_DOT: Record<string, string> = {
+  danger: "bg-red-600",
+  warning: "bg-amber-500",
+  success: "bg-emerald-600",
+};
+
+/**
+ * A date with its urgency as a dot, plus how far away it is.
+ *
+ * `muted` drops the colour without hiding the date. Decommissioned equipment
+ * still has a service date on file, but it is not due for service — the
+ * maintenance-due endpoint filters on `isActive: true` for exactly that
+ * reason, so an inactive item flagged red here was a dot the tile above it
+ * would never count.
+ */
+function UrgencyDate({ value, muted = false }: { value: string | null; muted?: boolean }) {
+  const urgency = dateUrgency(value);
+  if (!urgency || !value) return <span className="text-gray-400">—</span>;
+
+  const days = daysUntil(value);
+  const relative =
+    days === null
+      ? null
+      : days < 0
+        ? `${Math.abs(days)}d ago`
+        : days === 0
+          ? "today"
+          : `in ${days}d`;
+
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      <span className={`h-2 w-2 shrink-0 ${muted ? "bg-gray-300" : URGENCY_DOT[urgency]}`} />
+      <span className={`tabular-nums ${muted ? "text-gray-400" : "text-gray-700"}`}>
+        {formatDate(value)}
+      </span>
+      {relative && <span className="text-[10px] tabular-nums text-gray-400">{relative}</span>}
+    </span>
+  );
 }
 
 export default function EquipmentList() {
@@ -185,10 +249,25 @@ export default function EquipmentList() {
   const [deleteEquipment] = useDeleteEquipmentMutation();
 
   const overdueItems = maintenanceDue.filter((e) => e.isOverdue);
-  const warrantyExpiringCount = useMemo(
-    () => equipment.filter((e) => dateUrgency(e.warrantyExpiryDate) === "warning").length,
-    [equipment],
-  );
+
+  /**
+   * Warranties, split by whether they have already lapsed.
+   *
+   * This counted only `=== "warning"` — expiring within 30 days — so a warranty
+   * that had ALREADY expired fell out of the tile entirely. The one state you
+   * cannot do anything about, and most need to know, was the one the dashboard
+   * did not show: a branch full of out-of-warranty equipment read "0".
+   */
+  const warranty = useMemo(() => {
+    let expired = 0;
+    let expiring = 0;
+    for (const e of equipment) {
+      const urgency = dateUrgency(e.warrantyExpiryDate);
+      if (urgency === "danger") expired += 1;
+      else if (urgency === "warning") expiring += 1;
+    }
+    return { expired, expiring };
+  }, [equipment]);
 
   const openCreateModal = () => {
     setForm(blankForm);
@@ -315,36 +394,29 @@ export default function EquipmentList() {
     {
       key: "power",
       header: "Power (kW)",
+      headerClassName: "text-right",
+      className: "text-right tabular-nums",
       render: (eq) => (eq.powerConsumptionKw != null ? `${eq.powerConsumptionKw} kW` : "—"),
     },
     {
       key: "purchasePrice",
       header: "Purchase Price",
+      headerClassName: "text-right",
+      className: "text-right tabular-nums",
       render: (eq) => formatCurrency(eq.purchasePrice),
     },
+    // Two date columns of filled chips put a coloured pill on every row twice
+    // over, so the table read as a colour chart. The dot carries the same
+    // signal at a fraction of the weight.
     {
       key: "warranty",
       header: "Warranty Expiry",
-      render: (eq) => {
-        const urgency = dateUrgency(eq.warrantyExpiryDate);
-        return urgency ? (
-          <StatusChip status={urgency}>{formatDate(eq.warrantyExpiryDate)}</StatusChip>
-        ) : (
-          <span className="text-gray-400">—</span>
-        );
-      },
+      render: (eq) => <UrgencyDate value={eq.warrantyExpiryDate} />,
     },
     {
       key: "maintenance",
       header: "Next Maintenance",
-      render: (eq) => {
-        const urgency = dateUrgency(eq.nextMaintenanceDate);
-        return urgency ? (
-          <StatusChip status={urgency}>{formatDate(eq.nextMaintenanceDate)}</StatusChip>
-        ) : (
-          <span className="text-gray-400">—</span>
-        );
-      },
+      render: (eq) => <UrgencyDate value={eq.nextMaintenanceDate} muted={!eq.isActive} />,
     },
     {
       key: "emi",
@@ -412,7 +484,7 @@ export default function EquipmentList() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         <MetricCard
           label="Total Equipment"
           value={equipment.length}
@@ -431,11 +503,21 @@ export default function EquipmentList() {
           sub="needs attention soon"
           status={maintenanceDue.length > 0 ? "warning" : "neutral"}
         />
+        {/* Lapsed leads, because it is the state nothing can be done about and
+            the one this tile used to hide entirely. */}
         <MetricCard
-          label="Warranty Expiring Soon"
-          value={warrantyExpiringCount}
-          sub="within 30 days"
-          status={warrantyExpiringCount > 0 ? "danger" : "neutral"}
+          label="Warranty"
+          value={warranty.expired + warranty.expiring}
+          sub={
+            warranty.expired > 0
+              ? `${warranty.expired} already expired · ${warranty.expiring} within 30 days`
+              : warranty.expiring > 0
+                ? `${warranty.expiring} within 30 days`
+                : "none expiring soon"
+          }
+          status={
+            warranty.expired > 0 ? "danger" : warranty.expiring > 0 ? "warning" : "neutral"
+          }
         />
       </div>
 
@@ -445,11 +527,14 @@ export default function EquipmentList() {
         </Alert>
       )}
 
-      <div className="overflow-hidden rounded-card border border-surface-border bg-surface-card shadow-card">
-        <div className="border-b border-surface-border px-5 py-3">
-          <h2 className="text-[15px] font-bold text-gray-900">All Equipment</h2>
-          <p className="text-[11px] text-gray-500">{equipment.length} items tracked</p>
-        </div>
+      <Panel
+        title="All Equipment"
+        trailing={
+          <span className="text-[10px] tabular-nums text-gray-500">
+            {equipment.length} items tracked
+          </span>
+        }
+      >
         {equipment.length === 0 && !loading ? (
           <EmptyState
             title="No equipment recorded yet"
@@ -460,7 +545,7 @@ export default function EquipmentList() {
         ) : (
           <DataTable columns={columns} rows={equipment} pageSize={10} rowNoun="equipment" rowKey={(eq) => eq.id} loading={loading} />
         )}
-      </div>
+      </Panel>
 
       {/* Add / Edit Dialog */}
       <Dialog
@@ -479,11 +564,11 @@ export default function EquipmentList() {
           </>
         }
       >
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3">
           {formError && <Alert variant="danger">{formError}</Alert>}
 
           <FormSection title="Basic Info">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <FormField label="Name" required>
                 <Input
                   value={form.name}
@@ -502,7 +587,7 @@ export default function EquipmentList() {
           </FormSection>
 
           <FormSection title="Capacity & Power">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <FormField label="Capacity">
                 <Input
                   value={form.capacity}
@@ -538,7 +623,7 @@ export default function EquipmentList() {
           </FormSection>
 
           <FormSection title="Purchase & Financial">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <FormField label="Purchase Price (₹)">
                 <Input
                   type="number" {...nonNegative}
@@ -566,7 +651,7 @@ export default function EquipmentList() {
           </FormSection>
 
           <FormSection title="Installation & Warranty">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <FormField label="Installation Date">
                 <Input
                   type="date"
@@ -593,7 +678,7 @@ export default function EquipmentList() {
           </FormSection>
 
           <FormSection title="Service & Maintenance">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <FormField label="Service Provider Name">
                 <Input
                   value={form.serviceProviderName}

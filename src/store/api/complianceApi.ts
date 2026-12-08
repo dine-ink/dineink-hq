@@ -20,7 +20,28 @@ import { api } from "./apiSlice";
  *     summary counts are derived from exactly the data a write just changed.
  */
 
-export type ComplianceType = "FSSAI" | "FIRE_SAFETY" | "PEST_CONTROL" | "GST_FILING";
+/**
+ * The four categories the app understands natively. GST_FILING is the only one
+ * with server-side behaviour attached (its next due date is recomputed on
+ * renewal), which is why these stay a closed set rather than becoming data.
+ */
+export type BuiltInComplianceType = "FSSAI" | "FIRE_SAFETY" | "PEST_CONTROL" | "GST_FILING";
+
+/**
+ * A category is any string. The column is `type String` in schema.prisma — not
+ * a Prisma enum — and the API validates nothing, so a restaurant can track a
+ * trade licence, a lease renewal or a lift certificate without a migration or a
+ * deploy. The four above are the ones that come with meaning already attached;
+ * everything else is whatever this branch has recorded.
+ */
+export type ComplianceType = BuiltInComplianceType | (string & {});
+
+export const BUILT_IN_TYPES: BuiltInComplianceType[] = [
+  "FSSAI",
+  "FIRE_SAFETY",
+  "PEST_CONTROL",
+  "GST_FILING",
+];
 export type ComplianceStatus = "VALID" | "EXPIRING_SOON" | "EXPIRED" | "DUE";
 
 export interface ComplianceRecord {

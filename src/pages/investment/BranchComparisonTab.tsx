@@ -1,8 +1,9 @@
 import { useAppSelector } from "@/store";
 import { useGetInvestmentBranchRankingQuery } from "@/store/api/investmentApi";
-import { fmtCategoryValue } from "./investmentCategories";
+import { fmtCategoryValue, signedText } from "./investmentCategories";
 import MobileTableCards from "@/components/common/MobileTableCards";
-import { TrophyIcon } from "@heroicons/react/24/outline";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
+import { BuildingStorefrontIcon, TrophyIcon } from "@heroicons/react/24/outline";
 
 export default function BranchComparisonTab() {
   const { user } = useAppSelector((s) => s.auth);
@@ -12,64 +13,73 @@ export default function BranchComparisonTab() {
     { skip: !user?.restaurantId },
   );
 
-  const rankBadge = (index: number) => {
-    if (index === 0) return "bg-amber-100 text-amber-700";
-    if (index === 1) return "bg-gray-200 text-gray-700";
-    if (index === 2) return "bg-orange-100 text-orange-700";
-    return "bg-gray-50 text-gray-500";
-  };
-
-  if (loading) return <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">Loading branch investment data…</div>;
-
-  if (rows.length === 0) {
-    return (
-      <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-[12px] text-gray-400">
-        No branch-scoped investment projects yet.
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-4">
-      <div>
-        <h3 className="text-[16px] font-bold text-gray-900">Investment Opportunities by Branch</h3>
-        <p className="text-[11px] text-gray-500">Which branch offers the highest ROI, the shortest payback, and the greatest long-term value (total NPV)?</p>
-      </div>
+    <Panel
+      title="Investment Opportunities by Branch"
+      icon={BuildingStorefrontIcon}
+      trailing={!loading && rows.length > 0 ? <Tally>{rows.length}</Tally> : undefined}
+    >
+      <p className="border-b border-gray-100 px-3 py-1.5 text-[11px] text-gray-500">
+        Which branch offers the highest ROI, the shortest payback, and the greatest long-term value?
+      </p>
 
-      <div className="overflow-x-auto rounded-xl border border-gray-200">
-        <MobileTableCards>
-        <table className="w-full text-[12px] min-w-[36rem]">
-          <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-            <tr>
-              <th className="px-4 py-2 text-left">Rank</th>
-              <th className="px-4 py-2 text-left">Branch</th>
-              <th className="px-3 py-2 text-right">Projects</th>
-              <th className="px-3 py-2 text-right">Capital Deployed</th>
-              <th className="px-3 py-2 text-right">Total NPV</th>
-              <th className="px-3 py-2 text-right">Best ROI</th>
-              <th className="px-3 py-2 text-right">Shortest Payback</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={row.branch.id} className="border-t border-gray-100">
-                <td className="px-4 py-2.5">
-                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${rankBadge(i)}`}>
-                    {i === 0 ? <TrophyIcon className="h-3.5 w-3.5" /> : i + 1}
-                  </span>
-                </td>
-                <td className="px-4 py-2.5 font-semibold text-gray-900">{row.branch.name}</td>
-                <td className="px-3 py-2.5 text-right text-gray-600">{row.projectCount}</td>
-                <td className="px-3 py-2.5 text-right text-gray-600">{fmtCategoryValue(row.totalCapitalDeployed, "currency")}</td>
-                <td className={`px-3 py-2.5 text-right font-semibold ${(row.totalNPV ?? 0) >= 0 ? "text-emerald-700" : "text-red-600"}`}>{fmtCategoryValue(row.totalNPV, "currency")}</td>
-                <td className="px-3 py-2.5 text-right text-gray-600">{row.bestROI != null ? `${row.bestROI.toFixed(1)}%` : "—"}</td>
-                <td className="px-3 py-2.5 text-right text-gray-600">{row.shortestPaybackYears != null ? `${row.shortestPaybackYears.toFixed(2)}y` : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </MobileTableCards>
-      </div>
-    </div>
+      {loading && <SkeletonRows count={4} />}
+
+      {!loading && rows.length === 0 && (
+        <EmptyState title="No branch-scoped investment projects yet." />
+      )}
+
+      {!loading && rows.length > 0 && (
+        <div className="overflow-x-auto">
+          <MobileTableCards>
+            <table className="w-full min-w-[34rem] text-[11px]">
+              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="px-3 py-1.5 text-left">#</th>
+                  <th className="px-3 py-1.5 text-left">Branch</th>
+                  <th className="px-3 py-1.5 text-right">Projects</th>
+                  <th className="px-3 py-1.5 text-right">Capital Deployed</th>
+                  <th className="px-3 py-1.5 text-right">Total NPV</th>
+                  <th className="px-3 py-1.5 text-right">Best ROI</th>
+                  <th className="px-3 py-1.5 text-right">Shortest Payback</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => (
+                  <tr
+                    key={row.branch.id}
+                    className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                  >
+                    <td className="px-3 py-1.5 tabular-nums text-gray-400">
+                      {i === 0 ? <TrophyIcon className="h-3.5 w-3.5 text-amber-500" /> : i + 1}
+                    </td>
+                    <td className="px-3 py-1.5 font-semibold text-gray-900">{row.branch.name}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                      {row.projectCount}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                      {fmtCategoryValue(row.totalCapitalDeployed, "currency")}
+                    </td>
+                    <td
+                      className={`px-3 py-1.5 text-right font-bold tabular-nums ${signedText(row.totalNPV)}`}
+                    >
+                      {fmtCategoryValue(row.totalNPV, "currency")}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                      {row.bestROI != null ? `${row.bestROI.toFixed(1)}%` : "—"}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                      {row.shortestPaybackYears != null
+                        ? `${row.shortestPaybackYears.toFixed(2)}y`
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </MobileTableCards>
+        </div>
+      )}
+    </Panel>
   );
 }

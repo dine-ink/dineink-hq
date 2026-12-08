@@ -100,9 +100,31 @@ export const OVERRIDE_FIELDS: OverrideFieldDef[] = [
 
 export const OVERRIDE_FIELD_GROUPS = [...new Set(OVERRIDE_FIELDS.map((f) => f.group))];
 
-export const SCENARIO_TYPE_STYLES: Record<string, { bg: string; text: string }> = {
-  CONSERVATIVE: { bg: "bg-amber-100", text: "text-amber-700" },
-  EXPECTED: { bg: "bg-blue-100", text: "text-blue-700" },
-  OPTIMISTIC: { bg: "bg-emerald-100", text: "text-emerald-700" },
-  CUSTOM: { bg: "bg-gray-100", text: "text-gray-700" },
+/**
+ * Scenario type as a signal, not a fill — a dot and coloured text, so a list
+ * of scenarios stays white instead of carrying a column of tinted pills.
+ */
+export const SCENARIO_TYPE_STYLES: Record<string, { text: string; dot: string }> = {
+  CONSERVATIVE: { text: "text-amber-700", dot: "bg-amber-500" },
+  EXPECTED: { text: "text-blue-700", dot: "bg-blue-600" },
+  OPTIMISTIC: { text: "text-emerald-700", dot: "bg-emerald-600" },
+  CUSTOM: { text: "text-gray-600", dot: "bg-gray-400" },
 };
+
+/** Projected-vs-actual movement reads green when up, red when down. */
+export const signedText = (value: number | null | undefined) =>
+  value == null ? "text-gray-500" : value >= 0 ? "text-emerald-700" : "text-red-700";
+
+export const fmtSignedPercentage = (value: number | null | undefined, digits = 1) =>
+  value == null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(digits)}%`;
+
+/** The shared form-control look for this module's scenario forms. */
+export const FIELD_CLASS =
+  "w-full rounded-md border border-gray-200 bg-white text-[12px] text-gray-900 outline-none transition focus:border-[#b10000] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400";
+
+/** The three periods every scenario tab supports; Overview and Reports add a custom range. */
+export const SCENARIO_PERIODS = [
+  { key: "currentMonth", label: "Current Month" },
+  { key: "currentQuarter", label: "Current Quarter" },
+  { key: "currentYear", label: "Current Year" },
+];

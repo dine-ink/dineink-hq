@@ -3,9 +3,11 @@ import dayjs from "dayjs";
 import {
   ArrowDownTrayIcon,
   BanknotesIcon,
+  ClockIcon,
   PlusIcon,
 } from "@heroicons/react/24/outline";
 import { useAppSelector } from "@/store";
+import { Panel } from "@/components/common/dashboardUi";
 import {
   useGetPayrollQuery,
   useRunPayrollMutation,
@@ -164,35 +166,47 @@ export default function PayrollProcessingTab({ allStaff }: PayrollProcessingTabP
     {
       key: "total",
       header: "Total Payout",
-      render: (r) => <span className="font-semibold text-gray-900">{inr(r.totalPayout)}</span>,
+      className: "text-right",
+      headerClassName: "text-right",
+      render: (r) => (
+        <span className="font-semibold tabular-nums text-gray-900">{inr(r.totalPayout)}</span>
+      ),
     },
     {
       key: "staff",
       header: "Staff Paid",
-      render: (r) => <span className="text-gray-600">{r.lines?.length || 0}</span>,
+      className: "text-right",
+      headerClassName: "text-right",
+      render: (r) => <span className="tabular-nums text-gray-600">{r.lines?.length || 0}</span>,
     },
     {
       key: "runDate",
       header: "Run Date",
       render: (r) => (
-        <span className="text-gray-500">{dayjs(r.createdAt).format("DD MMM YYYY, h:mm A")}</span>
+        <span className="tabular-nums text-gray-500">
+          {dayjs(r.createdAt).format("DD MMM YYYY, h:mm A")}
+        </span>
       ),
     },
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex items-end gap-3">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-end justify-between gap-2 border border-gray-200 bg-white px-3 py-2">
+        <div className="flex items-end gap-2">
           <div>
-            <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-gray-500">
+            <label
+              htmlFor="payroll-period"
+              className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-gray-500"
+            >
               Payroll Period
             </label>
             <input
+              id="payroll-period"
               type="month"
               value={monthValue}
               onChange={(e) => setMonthValue(e.target.value)}
-              className="h-10 rounded-input border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition focus:border-primary-400 focus:ring-4 focus:ring-primary-100"
+              className="h-8 border border-gray-200 bg-white px-2 text-[12px] tabular-nums text-gray-900 outline-none transition focus:border-[#b10000]"
             />
           </div>
           <Button
@@ -212,7 +226,7 @@ export default function PayrollProcessingTab({ allStaff }: PayrollProcessingTabP
             Record Deduction
           </Button>
         </div>
-        <p className="max-w-sm text-[11px] text-gray-400">
+        <p className="max-w-sm text-[10px] text-gray-400">
           Re-running payroll recalculates using the latest attendance and deductions for this
           month — running it again for the same branch/month/year replaces the previous run.
         </p>
@@ -229,48 +243,49 @@ export default function PayrollProcessingTab({ allStaff }: PayrollProcessingTabP
         </Alert>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-          <div>
-            <h3 className="text-[15px] font-bold text-gray-900">Payroll Lines</h3>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+      <Panel
+        title="Payroll Lines"
+        icon={BanknotesIcon}
+        trailing={
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <span className="text-[10px] tabular-nums text-gray-500">
               {viewingRun
                 ? `${payrollPeriodLabel(viewingRun)} · run on ${dayjs(viewingRun.createdAt).format("DD MMM YYYY, h:mm A")}`
-                : "Run payroll or select a past run from the history below"}
-            </p>
+                : "Run payroll or select a past run below"}
+            </span>
+            {viewingRun && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<ArrowDownTrayIcon className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    exportPayrollRunToExcel(viewingRun, {
+                      restaurantName: restaurant?.name || "DineInk",
+                      branchName: selectedBranch?.name || "Branch",
+                    })
+                  }
+                >
+                  Export Excel
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<ArrowDownTrayIcon className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    exportPayrollRunToPDF(viewingRun, {
+                      restaurantName: restaurant?.name || "DineInk",
+                      branchName: selectedBranch?.name || "Branch",
+                    })
+                  }
+                >
+                  Export PDF
+                </Button>
+              </>
+            )}
           </div>
-          {viewingRun && (
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<ArrowDownTrayIcon className="h-3.5 w-3.5" />}
-                onClick={() =>
-                  exportPayrollRunToExcel(viewingRun, {
-                    restaurantName: restaurant?.name || "DineInk",
-                    branchName: selectedBranch?.name || "Branch",
-                  })
-                }
-              >
-                Export Excel
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<ArrowDownTrayIcon className="h-3.5 w-3.5" />}
-                onClick={() =>
-                  exportPayrollRunToPDF(viewingRun, {
-                    restaurantName: restaurant?.name || "DineInk",
-                    branchName: selectedBranch?.name || "Branch",
-                  })
-                }
-              >
-                Export PDF
-              </Button>
-            </div>
-          )}
-        </div>
-
+        }
+      >
         {!viewingRun ? (
           <EmptyState
             icon={BanknotesIcon}
@@ -296,24 +311,31 @@ export default function PayrollProcessingTab({ allStaff }: PayrollProcessingTabP
                 {viewingRun.lines.map((l) => (
                   <TableRow key={l.id}>
                     <Td className="font-semibold text-gray-900">{l.user?.name || "—"}</Td>
-                    <Td className="text-right text-gray-700">{inr(l.baseSalary)}</Td>
-                    <Td className="text-right text-amber-600">{inr(l.overtimePay)}</Td>
-                    <Td className="text-right text-danger-600">{inr(l.deductions)}</Td>
-                    <Td className="text-right font-semibold text-gray-900">{inr(l.netPay)}</Td>
+                    <Td className="text-right tabular-nums text-gray-700">{inr(l.baseSalary)}</Td>
+                    <Td className="text-right tabular-nums text-amber-600">{inr(l.overtimePay)}</Td>
+                    <Td className="text-right tabular-nums text-danger-600">
+                      {inr(l.deductions)}
+                    </Td>
+                    <Td className="text-right font-semibold tabular-nums text-gray-900">
+                      {inr(l.netPay)}
+                    </Td>
                   </TableRow>
                 ))}
-                <tr className="border-t-2 border-[#b10000] bg-red-50/60">
+                {/* The total row is marked by a rule and bold figures rather
+                    than a tinted band — colour on this screen means "this is
+                    money out", not "this row is special". */}
+                <tr className="border-t-2 border-gray-300">
                   <Td className="font-bold text-gray-900">TOTAL</Td>
-                  <Td className="text-right font-bold text-gray-900">
+                  <Td className="text-right font-bold tabular-nums text-gray-900">
                     {inr(viewingRun.lines.reduce((s, l) => s + Number(l.baseSalary || 0), 0))}
                   </Td>
-                  <Td className="text-right font-bold text-gray-900">
+                  <Td className="text-right font-bold tabular-nums text-gray-900">
                     {inr(viewingRun.lines.reduce((s, l) => s + Number(l.overtimePay || 0), 0))}
                   </Td>
-                  <Td className="text-right font-bold text-gray-900">
+                  <Td className="text-right font-bold tabular-nums text-gray-900">
                     {inr(viewingRun.lines.reduce((s, l) => s + Number(l.deductions || 0), 0))}
                   </Td>
-                  <Td className="text-right font-bold text-[#b10000]">
+                  <Td className="text-right font-bold tabular-nums text-[#b10000]">
                     {inr(viewingRun.totalPayout)}
                   </Td>
                 </tr>
@@ -321,15 +343,17 @@ export default function PayrollProcessingTab({ allStaff }: PayrollProcessingTabP
             </Table>
           </TableContainer>
         )}
-      </div>
+      </Panel>
 
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-100 px-4 py-3">
-          <h3 className="text-[15px] font-bold text-gray-900">Payroll History</h3>
-          <p className="mt-0.5 text-[11px] text-gray-500">
-            Past payroll runs for {selectedBranch?.name} — click a row to view its lines
-          </p>
-        </div>
+      <Panel
+        title="Payroll History"
+        icon={ClockIcon}
+        trailing={
+          <span className="shrink-0 text-[10px] text-gray-500">
+            Past runs for {selectedBranch?.name} — click a row to view its lines
+          </span>
+        }
+      >
         <DataTable
           columns={historyColumns}
           rows={runs} pageSize={10} rowNoun="payroll runs"
@@ -342,7 +366,7 @@ export default function PayrollProcessingTab({ allStaff }: PayrollProcessingTabP
           emptyTitle="No payroll runs yet"
           emptyDescription="Run payroll for a month above to see it appear here."
         />
-      </div>
+      </Panel>
 
       <Dialog
         open={dialogOpen}

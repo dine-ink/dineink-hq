@@ -22,6 +22,7 @@ import {
   StatusChip,
   Textarea,
 } from "@/design";
+import { Panel } from "@/components/common/dashboardUi";
 import {
   DUE_CATEGORIES,
   STATUS_TO_CHIP,
@@ -183,8 +184,23 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
 
   const columns: DataTableColumn<MergedRow>[] = [
     { key: "category", header: "Category", render: (r) => <span className="font-semibold text-gray-900">{r.label}</span> },
-    { key: "amountDue", header: "Amount Due", render: (r) => (r.due ? formatCurrency(r.due.amountDue) : "—") },
-    { key: "amountPaid", header: "Amount Paid", render: (r) => (r.due ? formatCurrency(r.due.amountPaid) : "—") },
+    // Money right-aligned on fixed-width digits. Due against paid is the one
+    // comparison this table exists to make, and left-aligned proportional
+    // figures can't be read down a column to make it.
+    {
+      key: "amountDue",
+      header: "Amount Due",
+      headerClassName: "text-right",
+      className: "text-right tabular-nums",
+      render: (r) => (r.due ? formatCurrency(r.due.amountDue) : "—"),
+    },
+    {
+      key: "amountPaid",
+      header: "Amount Paid",
+      headerClassName: "text-right",
+      className: "text-right tabular-nums",
+      render: (r) => (r.due ? formatCurrency(r.due.amountPaid) : "—"),
+    },
     {
       key: "status",
       header: "Status",
@@ -195,7 +211,12 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
           <StatusChip status="neutral">NO ENTRY</StatusChip>
         ),
     },
-    { key: "dueDate", header: "Due Date", render: (r) => (r.due ? formatDate(r.due.dueDate) : "—") },
+    {
+      key: "dueDate",
+      header: "Due Date",
+      className: "tabular-nums text-gray-500",
+      render: (r) => (r.due ? formatDate(r.due.dueDate) : "—"),
+    },
     {
       key: "actions",
       header: "",
@@ -206,14 +227,14 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
             <button
               type="button"
               onClick={() => openEditDialog(r.due as MonthlyDue)}
-              className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-1 text-[10px] font-semibold text-gray-600 hover:bg-gray-50"
+              className="inline-flex items-center gap-1 border border-gray-200 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 hover:bg-gray-50"
             >
               <PencilSquareIcon className="h-3 w-3" /> Edit
             </button>
             <button
               type="button"
               onClick={() => setDeleteTarget(r.due)}
-              className="inline-flex items-center gap-1 rounded-lg border border-danger-200 px-2 py-1 text-[10px] font-semibold text-danger-600 hover:bg-danger-50"
+              className="inline-flex items-center gap-1 border border-danger-200 px-1.5 py-0.5 text-[10px] font-semibold text-danger-600 hover:bg-danger-50"
             >
               <TrashIcon className="h-3 w-3" /> Delete
             </button>
@@ -223,7 +244,7 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
             <button
               type="button"
               onClick={() => openAddDialog(r.key)}
-              className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-1 text-[10px] font-semibold text-gray-600 hover:bg-gray-50"
+              className="inline-flex items-center gap-1 border border-gray-200 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 hover:bg-gray-50"
             >
               <PlusIcon className="h-3 w-3" /> Add
             </button>
@@ -235,7 +256,7 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
   const isEdit = !!editingRow;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {error && (
         <Alert variant="danger" title="Couldn't load monthly expenses">
           Something went wrong fetching this month's dues. The table below may be incomplete — try switching months or refreshing.
@@ -251,7 +272,7 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <MetricCard label="Total Due" value={formatCurrency(totalDue)} sub="across all categories" status="primary" />
         <MetricCard label="Total Paid" value={formatCurrency(totalPaid)} sub="settled this month" status="success" />
         <MetricCard
@@ -262,21 +283,23 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
         />
       </div>
 
-      <div className="flex items-center justify-between">
-        <h3 className="text-[15px] font-bold text-gray-900">Expense Categories</h3>
-        <Button
-          size="sm"
-          leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
-          onClick={() => openAddDialog()}
-          disabled={availableCategories.length === 0}
-        >
-          Add Due
-        </Button>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-gray-200">
+      {/* The section heading and its one action belong in the panel's own
+          header strip rather than floating above a separate bordered box. */}
+      <Panel
+        title="Expense Categories"
+        trailing={
+          <Button
+            size="sm"
+            leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
+            onClick={() => openAddDialog()}
+            disabled={availableCategories.length === 0}
+          >
+            Add Due
+          </Button>
+        }
+      >
         <DataTable columns={columns} rows={merged} pageSize={10} rowNoun="expenses" rowKey={(r) => r.key} loading={loading} />
-      </div>
+      </Panel>
 
       <Dialog
         open={dialogOpen}
@@ -293,7 +316,7 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
           </>
         }
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {formError && (
             <Alert variant="danger" className="text-[11px]">
               {formError}
@@ -340,7 +363,7 @@ export default function MonthlyExpensesTab({ month, year }: MonthlyExpensesTabPr
             </FormField>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Due Date">
               <Input type="date" value={formDueDate} onChange={(e) => setFormDueDate(e.target.value)} />
             </FormField>

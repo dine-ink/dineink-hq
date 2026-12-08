@@ -8,6 +8,7 @@ import {
   Tooltip,
 } from "recharts";
 import { Pagination, usePagination } from "@/design";
+import MobileTableCards from "@/components/common/MobileTableCards";
 
 /**
  * Recorded shop expenses by type, and what they consume of revenue.
@@ -28,33 +29,33 @@ interface ExpenseTrackerTabProps {
 export default function ExpenseTrackerTab({ totalRevenue, localTotalExpenses, expenseByType, expenses }: ExpenseTrackerTabProps) {
   const expensePager = usePagination(expenses, 10);
   return (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              <div className="rounded-xl border border-red-100 bg-red-50/60 p-4">
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              <div className="border border-gray-200 bg-white px-2.5 py-2">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                   Total Expenses
                 </p>
-                <p className="mt-2 text-[22px] font-bold text-red-700">
+                <p className="mt-1 text-[17px] font-bold leading-tight tabular-nums text-red-700">
                   ₹{localTotalExpenses.toLocaleString("en-IN")}
                 </p>
                 <p className="mt-1 text-[11px] text-gray-500">
                   {expenses.length} entries
                 </p>
               </div>
-              <div className="rounded-xl border border-orange-100 bg-orange-50/60 p-4">
+              <div className="border border-gray-200 bg-white px-2.5 py-2">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                   Expense Categories
                 </p>
-                <p className="mt-2 text-[22px] font-bold text-orange-700">
+                <p className="mt-1 text-[17px] font-bold leading-tight tabular-nums text-orange-700">
                   {Object.keys(expenseByType).length}
                 </p>
                 <p className="mt-1 text-[11px] text-gray-500">Distinct types</p>
               </div>
-              <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
+              <div className="border border-gray-200 bg-white px-2.5 py-2">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                   Avg per Entry
                 </p>
-                <p className="mt-2 text-[22px] font-bold text-blue-700">
+                <p className="mt-1 text-[17px] font-bold leading-tight tabular-nums text-blue-700">
                   ₹
                   {expenses.length
                     ? Math.round(
@@ -66,11 +67,11 @@ export default function ExpenseTrackerTab({ totalRevenue, localTotalExpenses, ex
                   Per expense logged
                 </p>
               </div>
-              <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+              <div className="border border-gray-200 bg-gray-50/60 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                   Expense / Revenue
                 </p>
-                <p className="mt-2 text-[22px] font-bold text-gray-900">
+                <p className="mt-1 text-[17px] font-bold leading-tight tabular-nums text-gray-900">
                   {totalRevenue > 0
                     ? ((localTotalExpenses / totalRevenue) * 100).toFixed(1)
                     : 0}
@@ -80,11 +81,11 @@ export default function ExpenseTrackerTab({ totalRevenue, localTotalExpenses, ex
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
               {/* EXPENSE BY TYPE */}
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Expense by Category
                   </h3>
                 </div>
@@ -125,8 +126,7 @@ export default function ExpenseTrackerTab({ totalRevenue, localTotalExpenses, ex
                         <Bar
                           dataKey="amount"
                           fill="#ef4444"
-                          radius={[0, 4, 4, 0]}
-                        />
+                                                  />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -138,44 +138,69 @@ export default function ExpenseTrackerTab({ totalRevenue, localTotalExpenses, ex
               </div>
 
               {/* EXPENSE LIST */}
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Recent Expenses
                   </h3>
                 </div>
-                <div className="divide-y divide-gray-50">
-                  {expensePager.pageRows.map((e: any) => (
-                    <div
-                      key={e.id}
-                      className="flex items-center justify-between px-4 py-2.5"
-                    >
-                      <div>
-                        <p className="text-[13px] font-semibold text-gray-900">
-                          {e.title}
-                        </p>
-                        <div className="mt-0.5 flex items-center gap-2">
-                          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[9px] font-medium text-gray-600">
-                            {e.expenseType}
-                          </span>
-                          <span className="text-[10px] text-gray-400">
-                            {new Date(
-                              e.expenseDate || e.createdAt,
-                            ).toLocaleDateString()}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-[14px] font-bold text-red-600">
-                        ₹{Number(e.amount).toLocaleString("en-IN")}
-                      </p>
-                    </div>
-                  ))}
-                  {expenses.length === 0 && (
-                    <div className="py-10 text-center text-[12px] text-gray-400">
-                      No expenses logged for this period
-                    </div>
-                  )}
-                </div>
+                {/* A table, not a stack of three-line rows: these are four
+                    fields per expense, and only a column lets you compare the
+                    amounts down the page. */}
+                {expenses.length === 0 ? (
+                  <p className="px-3 py-3 text-[11px] text-gray-400">
+                    No expenses logged for this period
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <MobileTableCards>
+                      <table className="w-full text-[11px]">
+                        <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                          <tr>
+                            <th className="px-3 py-1.5 text-left">Expense</th>
+                            <th className="px-3 py-1.5 text-left">Category</th>
+                            <th className="px-3 py-1.5 text-left">Date</th>
+                            <th className="px-3 py-1.5 text-right">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {expensePager.pageRows.map((e: any) => (
+                            <tr
+                              key={e.id}
+                              className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                            >
+                              <td className="px-3 py-1.5 font-semibold text-gray-900">
+                                {e.title}
+                              </td>
+                              <td className="px-3 py-1.5 text-gray-500">
+                                {String(e.expenseType ?? "").replace(/_/g, " ")}
+                              </td>
+                              <td className="px-3 py-1.5 tabular-nums text-gray-500">
+                                {new Date(
+                                  e.expenseDate || e.createdAt,
+                                ).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "2-digit",
+                                })}
+                              </td>
+                              {/* Neutral, not red. Every row here is an expense,
+                                  so colouring all of them red said nothing — and
+                                  fixed decimals keep the column aligned. */}
+                              <td className="px-3 py-1.5 text-right font-bold tabular-nums text-gray-900">
+                                ₹
+                                {Number(e.amount).toLocaleString("en-IN", {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </MobileTableCards>
+                  </div>
+                )}
                 <Pagination
                   page={expensePager.page}
                   totalPages={expensePager.totalPages}

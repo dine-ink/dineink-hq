@@ -91,13 +91,34 @@
   --color-surface-border: #f1f5f9;
   --color-surface-border-strong: #e2e8f0;
 
-  /* ---- Radius — mirrors src/design/tokens/radius.ts ---- */
-  --radius-button: 12px;
-  --radius-input: 16px;
-  --radius-card: 16px;
-  --radius-dialog: 20px;
-  --radius-table: 16px;
-  --radius-tag: 9999px;
+  /* ---- Radius — mirrors src/design/tokens/radius.ts ----
+   *
+   * The app is square. Rather than strip `rounded-*` from ~1,500 call sites,
+   * the scale itself is zero: every `rounded-sm|md|lg|xl|2xl|3xl` already in
+   * the code, and every one written from here on, renders as a right angle.
+   *
+   * These override Tailwind's own defaults for the same variable names, which
+   * is why the built-in sizes are listed alongside the semantic ones.
+   *
+   * `rounded-full` is deliberately NOT zeroed — it is not themeable in
+   * Tailwind v4, and it is what makes status dots, avatars and the spinner
+   * circular. Squaring those would break the spinner, not sharpen the UI.
+   */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+
+  --radius-button: 0px;
+  --radius-input: 0px;
+  --radius-card: 0px;
+  --radius-dialog: 0px;
+  --radius-table: 0px;
+  --radius-tag: 0px;
 
   /* ---- Shadows — mirrors src/design/tokens/shadows.ts ---- */
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.05);

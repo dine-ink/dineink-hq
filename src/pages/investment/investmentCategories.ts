@@ -25,18 +25,31 @@ export const INVESTMENT_STATUSES = [
   { key: "CANCELLED", label: "Cancelled" },
 ];
 
-export const STATUS_STYLES: Record<string, { bg: string; text: string }> = {
-  PLANNED: { bg: "bg-blue-100", text: "text-blue-700" },
-  IN_PROGRESS: { bg: "bg-amber-100", text: "text-amber-700" },
-  COMPLETED: { bg: "bg-emerald-100", text: "text-emerald-700" },
-  CANCELLED: { bg: "bg-gray-100", text: "text-gray-500" },
+/**
+ * Status and risk as signals rather than fills: a dot marks the row and the
+ * text carries the colour, so a table of projects stays white instead of
+ * becoming a column of tinted pills.
+ */
+export const STATUS_STYLES: Record<string, { text: string; dot: string }> = {
+  PLANNED: { text: "text-blue-700", dot: "bg-blue-600" },
+  IN_PROGRESS: { text: "text-amber-700", dot: "bg-amber-500" },
+  COMPLETED: { text: "text-emerald-700", dot: "bg-emerald-600" },
+  CANCELLED: { text: "text-gray-500", dot: "bg-gray-400" },
 };
 
-export const RISK_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  low: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
-  medium: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  high: { bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
+export const RISK_STYLES: Record<string, { text: string; dot: string }> = {
+  low: { text: "text-emerald-700", dot: "bg-emerald-600" },
+  medium: { text: "text-amber-700", dot: "bg-amber-500" },
+  high: { text: "text-red-700", dot: "bg-red-600" },
 };
+
+/** Money and ratios read green when positive, red when negative — the one place colour is not just a label. */
+export const signedText = (value: number | null | undefined) =>
+  value == null ? "text-gray-500" : value >= 0 ? "text-emerald-700" : "text-red-700";
+
+/** The shared form-control look for this module's create/edit forms. */
+export const FIELD_CLASS =
+  "w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-[12px] text-gray-900 outline-none transition focus:border-[#b10000]";
 
 /** A simple, documented risk read: negative/zero NPV or a payback that never happens within the project life is "high" risk; a payback beyond half the project life is "medium"; anything else is "low". */
 export const riskLevelFor = (npv: number | null, paybackPeriodYears: number | null, projectLifeYears: number): "low" | "medium" | "high" => {

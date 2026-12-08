@@ -607,9 +607,9 @@ export default function RestaurantSetupModal({ open, setOpen }: Props) {
                             %
                           </span>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-white/20">
+                        <div className="h-1.5 w-full bg-white/20">
                           <div
-                            className="h-1.5 rounded-full bg-white transition-all duration-500"
+                            className="h-1.5 bg-white transition-all duration-500"
                             style={{
                               width: `${((selectedTab + 1) / tabs.length) * 100}%`,
                             }}
@@ -681,7 +681,7 @@ export default function RestaurantSetupModal({ open, setOpen }: Props) {
                             <h3 className="text-xl font-bold tracking-tight text-gray-900">
                               {tabs[selectedTab].name}
                             </h3>
-                            <span className="rounded-full bg-[#b10000] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                            <span className="bg-[#b10000] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                               {selectedTab + 1}/{tabs.length}
                             </span>
                           </div>
@@ -849,7 +849,7 @@ export default function RestaurantSetupModal({ open, setOpen }: Props) {
                         {branches.map((branch, index) => (
                           <div
                             key={index}
-                            className="overflow-hidden rounded-[32px] border border-white/40 bg-white/80 shadow-[0_8px_30px_rgba(0,0,0,0.05)] backdrop-blur-xl"
+                            className="overflow-hidden border border-white/40 bg-white/80 shadow-[0_8px_30px_rgba(0,0,0,0.05)] backdrop-blur-xl"
                           >
                             <div className="relative overflow-hidden border-b border-gray-100 bg-gradient-to-r from-[#b10000] to-[#8f0000] px-4 py-3">
                               <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-white/10 blur-3xl" />

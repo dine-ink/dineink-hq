@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useTabParam } from "@/hooks/useTabParam";
 import { useAppSelector } from "@/store";
 import {
   useGetBranchComparisonQuery,
@@ -23,6 +23,8 @@ import {
 } from "@heroicons/react/24/outline";
 import { chartPalette } from "@/design";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import TabStrip from "@/components/common/TabStrip";
+import { Skeleton } from "@/components/common/dashboardUi";
 
 // The app's one shared qualitative chart palette (src/design/tokens/colors
 // .ts) — previously its own slightly-different copy of this same red/blue/
@@ -110,16 +112,18 @@ function WinnerBadge({
 }) {
   if (!isWinner) return null;
   return (
-    <span className="ml-1 inline-flex rounded-full bg-emerald-100 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700">
+    <span className="ml-1 inline-flex bg-emerald-100 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700">
       {isBest ? "BEST" : "↑"}
     </span>
   );
 }
 
+const COMPARISON_TAB_IDS: TabId[] = TABS.map((t) => t.id as TabId);
+
 export default function BranchComparison() {
   const { from, to } = useAppSelector((s) => s.dateRange);
   const { user } = useAppSelector((s) => s.auth);
-  const [activeTab, setActiveTab] = useState<TabId>("branch");
+  const [activeTab, setActiveTab] = useTabParam<TabId>(COMPARISON_TAB_IDS, "branch");
 
   /**
    * Two independent queries, which is what the nested try/catch pair inside
@@ -190,61 +194,45 @@ export default function BranchComparison() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-red-500" />
-          <p className="text-[12px] text-gray-500">
-            Loading comparison data...
-          </p>
+      <div className="space-y-2">
+        <Skeleton className="h-12 w-full" />
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
         </div>
+        <Skeleton className="h-72 w-full" />
+        <span className="sr-only">Loading comparison data...</span>
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
-      <div className="mx-auto flex flex-col gap-3">
-        {/* ── HEADER ─────────────────────────────────────── */}
-        <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-red-100/40 blur-3xl" />
-          <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000] shadow-sm">
-                <BuildingStorefrontIcon className="h-5 w-5 text-white" />
+    <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        <div className="border border-gray-200 bg-white">
+          <div className="flex flex-col gap-2 px-3 py-2.5 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#b10000]">
+                <BuildingStorefrontIcon className="h-4 w-4 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-black tracking-tight text-gray-900">
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
                   Comparison Analytics
                 </h1>
-                <p className="mt-0.5 text-[12px] text-gray-500">
+                <p className="text-[11px] leading-tight text-gray-500">
                   Compare performance across branches and cities
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Tab toggle */}
-              <div className="flex overflow-hidden rounded-xl border border-gray-200 bg-white">
-                {TABS.map((tab) => {
-                  const Icon = tab.icon;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold transition ${activeTab === tab.id ? "bg-[#b10000] text-white" : "text-gray-600 hover:bg-gray-50"}`}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <TabStrip tabs={TABS} value={activeTab} onChange={setActiveTab} />
           </div>
         </div>
 
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto border border-gray-200 bg-white p-3">
         {/* ── NO DATA ────────────────────────────────────── */}
         {data.length === 0 && (
-          <div className="flex min-h-[300px] items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white">
+          <div className="flex min-h-[300px] items-center justify-center border border-dashed border-gray-200 bg-white">
             <div className="text-center">
               <p className="text-[15px] font-semibold text-gray-700">
                 No comparison data available
@@ -261,7 +249,7 @@ export default function BranchComparison() {
         {data.length > 0 && (
           <>
             {/* ── WINNER KPI CARDS ───────────────────────── */}
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
               {[
                 {
                   label: "Highest Revenue",
@@ -292,7 +280,7 @@ export default function BranchComparison() {
                 return (
                   <div
                     key={k.label}
-                    className={`rounded-xl border p-4 ${
+                    className={`border p-4 ${
                       k.color === "emerald"
                         ? "border-emerald-100 bg-emerald-50/60"
                         : k.color === "blue"
@@ -318,7 +306,7 @@ export default function BranchComparison() {
                     >
                       {name}
                     </p>
-                    <p className="mt-1 text-[20px] font-black text-gray-900">
+                    <p className="mt-1 text-[17px] font-black text-gray-900">
                       {k.fmt
                         ? k.fmt(best?.[k.key] || 0)
                         : (best?.[k.key] || 0).toLocaleString("en-IN")}
@@ -329,10 +317,10 @@ export default function BranchComparison() {
             </div>
 
             {/* ── REVENUE + ORDERS CHART ─────────────────── */}
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Revenue Comparison
                   </h3>
                   <p className="mt-0.5 text-[11px] text-gray-500">
@@ -360,7 +348,7 @@ export default function BranchComparison() {
                         tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
                       />
                       <Tooltip formatter={(v: any) => fmtINR(Number(v))} />
-                      <Bar dataKey="Revenue" radius={[6, 6, 0, 0]}>
+                      <Bar dataKey="Revenue" >
                         {revenueChart.map((entry, i) => (
                           <Cell key={i} fill={COLORS[i % COLORS.length]} />
                         ))}
@@ -370,9 +358,9 @@ export default function BranchComparison() {
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Revenue Share
                   </h3>
                   <p className="mt-0.5 text-[11px] text-gray-500">
@@ -413,9 +401,9 @@ export default function BranchComparison() {
             </div>
 
             {/* ── FULL METRIC COMPARISON TABLE ───────────── */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Full Metric Comparison
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -430,13 +418,13 @@ export default function BranchComparison() {
                 <table className="min-w-full text-[12px]">
                   <thead className="bg-gray-50">
                     <tr className="border-b border-gray-100">
-                      <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400 w-40">
+                      <th className="px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400 w-40">
                         Metric
                       </th>
                       {data.map((d, i) => (
                         <th
                           key={i}
-                          className="px-4 py-3 text-center text-[11px] font-bold text-gray-800"
+                          className="px-3 py-2 text-center text-[11px] font-bold text-gray-800"
                         >
                           <div className="flex items-center justify-center gap-1.5">
                             <div
@@ -463,7 +451,7 @@ export default function BranchComparison() {
                           key={metric.key}
                           className="border-b border-gray-50 hover:bg-gray-50/50"
                         >
-                          <td className="px-4 py-3 text-[12px] font-semibold text-gray-700">
+                          <td className="px-3 py-2 text-[12px] font-semibold text-gray-700">
                             {metric.label}
                           </td>
                           {data.map((d, i) => {
@@ -475,12 +463,12 @@ export default function BranchComparison() {
                             return (
                               <td
                                 key={i}
-                                className={`px-4 py-3 text-center text-[12px] font-semibold ${isWinner ? "text-emerald-700" : "text-gray-900"}`}
+                                className={`px-3 py-2 text-center text-[12px] font-semibold ${isWinner ? "text-emerald-700" : "text-gray-900"}`}
                               >
                                 <span
                                   className={
                                     isWinner
-                                      ? "rounded-lg bg-emerald-50 px-2.5 py-1"
+                                      ? "bg-emerald-50 px-2.5 py-1"
                                       : ""
                                   }
                                 >
@@ -502,10 +490,10 @@ export default function BranchComparison() {
             </div>
 
             {/* ── ORDER TYPE MIX ─────────────────────────── */}
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Order Type Mix
                   </h3>
                   <p className="mt-0.5 text-[11px] text-gray-500">
@@ -536,8 +524,7 @@ export default function BranchComparison() {
                             key={key}
                             dataKey={key}
                             fill={COLORS[i % COLORS.length]}
-                            radius={[3, 3, 0, 0]}
-                            stackId="a"
+                                                        stackId="a"
                           />
                         ))}
                       </BarChart>
@@ -551,9 +538,9 @@ export default function BranchComparison() {
               </div>
 
               {/* ── REVENUE BARS (visual) ───────────────── */}
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Revenue Performance
                   </h3>
                   <p className="mt-0.5 text-[11px] text-gray-500">
@@ -579,7 +566,7 @@ export default function BranchComparison() {
                               {name}
                             </p>
                             {activeTab === "city" && d.branches?.length > 0 && (
-                              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[9px] font-medium text-gray-500">
+                              <span className="bg-gray-100 px-2 py-0.5 text-[9px] font-medium text-gray-500">
                                 {d.branches.length} branches
                               </span>
                             )}
@@ -593,9 +580,9 @@ export default function BranchComparison() {
                             </p>
                           </div>
                         </div>
-                        <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
+                        <div className="h-2.5 overflow-hidden bg-gray-100">
                           <div
-                            className="h-full rounded-full transition-all duration-500"
+                            className="h-full transition-all duration-500"
                             style={{
                               width: `${pct}%`,
                               background: COLORS[i % COLORS.length],
@@ -613,9 +600,9 @@ export default function BranchComparison() {
             </div>
 
             {/* ── TOP ITEMS PER BRANCH/CITY ──────────────── */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Top Selling Items
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -674,9 +661,9 @@ export default function BranchComparison() {
             </div>
 
             {/* ── PAYMENT METHOD PER BRANCH/CITY ─────────── */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Payment Method Preferences
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -704,7 +691,19 @@ export default function BranchComparison() {
                       </div>
                       <div className="space-y-2">
                         {d.payments?.length > 0 ? (
-                          d.payments
+                          /*
+                           * Copied before sorting. `.sort()` mutates in place,
+                           * and this array comes straight from the RTK Query
+                           * cache, which Immer deep-freezes — so the sort threw
+                           * and took the whole page down with it.
+                           *
+                           * It only threw sometimes because a sort that never
+                           * needs to swap never writes: a short date range
+                           * returning one payment method (or two already in
+                           * order) passed, and a 90-day range returning more
+                           * methods did not.
+                           */
+                          [...d.payments]
                             .sort((a: any, b: any) => b.count - a.count)
                             .map((p: any, j: number) => {
                               const pct = Math.round((p.count / total) * 100);
@@ -718,9 +717,9 @@ export default function BranchComparison() {
                                       {pct}%
                                     </p>
                                   </div>
-                                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                                  <div className="mt-1 h-1.5 overflow-hidden bg-gray-100">
                                     <div
-                                      className="h-full rounded-full bg-[#b10000] transition-all"
+                                      className="h-full bg-[#b10000] transition-all"
                                       style={{
                                         width: `${pct}%`,
                                         background: COLORS[i % COLORS.length],
@@ -743,6 +742,7 @@ export default function BranchComparison() {
             </div>
           </>
         )}
+        </div>
       </div>
     </main>
   );

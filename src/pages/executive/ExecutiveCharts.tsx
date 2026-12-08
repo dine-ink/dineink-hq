@@ -1,24 +1,27 @@
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, AreaChart, Area,
-  CartesianGrid, XAxis, YAxis, Tooltip, Legend, Cell,
+  CartesianGrid, XAxis, YAxis, Tooltip, Legend, Cell, ReferenceLine,
 } from "recharts";
 import { tooltipFormatter } from "@/utils/chartFormatters";
 import { fmtCategoryValue } from "./executiveCategories";
+import { Panel } from "@/components/common/dashboardUi";
+import { CategoryTick } from "@/components/common/chartAxis";
+import { compactNumber } from "@/utils/chartFormatters";
+
+/** Width reserved for a wrapped branch or project name on a horizontal chart. */
+const NAME_WIDTH = 150;
 
 const TICK = { fontSize: 10, fill: "#6b7280" };
-const CHART_CARD = "overflow-hidden rounded-xl border border-gray-200 bg-white p-3 shadow-sm";
-const tickFormatter = (v: number) => (Math.abs(v) >= 100000 ? `${(v / 100000).toFixed(1)}L` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v));
 
 /** Revenue/Profit/EBITDA Trend — spec section 10's core executive trend lines, driven by the Executive Timeline's own points. */
 export function TrendChart({ points }: { points: { label: string; revenue: number; netProfit: number; ebitda: number }[] }) {
   return (
-    <div className={CHART_CARD}>
-      <p className="mb-2 text-[11px] font-bold text-gray-700">Revenue / Profit / EBITDA Trend</p>
+    <Panel title="Revenue / Profit / EBITDA Trend" bodyClass="p-2">
       <ResponsiveContainer width="100%" height={260}>
         <LineChart data={points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
           <XAxis dataKey="label" tick={TICK} axisLine={false} tickLine={false} />
-          <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={tickFormatter} />
+          <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
           <Tooltip formatter={tooltipFormatter((v) => fmtCategoryValue(v, "currency"))} />
           <Legend wrapperStyle={{ fontSize: 10 }} />
           <Line type="monotone" dataKey="revenue" name="Revenue" stroke="#b10000" strokeWidth={2} dot={false} />
@@ -26,7 +29,7 @@ export function TrendChart({ points }: { points: { label: string; revenue: numbe
           <Line type="monotone" dataKey="ebitda" name="EBITDA" stroke="#10b981" strokeWidth={2} dot={false} />
         </LineChart>
       </ResponsiveContainer>
-    </div>
+    </Panel>
   );
 }
 
@@ -34,40 +37,38 @@ export function TrendChart({ points }: { points: { label: string; revenue: numbe
 export function BudgetAchievementChart({ data }: { data: { label: string; achievementPercentage: number | null }[] }) {
   if (data.length === 0) return null;
   return (
-    <div className={CHART_CARD}>
-      <p className="mb-2 text-[11px] font-bold text-gray-700">Budget Achievement Trend</p>
+    <Panel title="Budget Achievement Trend" bodyClass="p-2">
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
           <XAxis dataKey="label" tick={TICK} axisLine={false} tickLine={false} />
           <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v) => `${v}%`} />
           <Tooltip formatter={tooltipFormatter((v) => (v != null ? `${v.toFixed(0)}%` : "—"))} />
-          <Bar dataKey="achievementPercentage" name="Achievement %" radius={[4, 4, 0, 0]}>
+          <Bar dataKey="achievementPercentage" name="Achievement %" >
             {data.map((d, i) => <Cell key={i} fill={(d.achievementPercentage ?? 0) >= 100 ? "#10b981" : (d.achievementPercentage ?? 0) >= 90 ? "#f59e0b" : "#ef4444"} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-    </div>
+    </Panel>
   );
 }
 
 /** Branch Performance Ranking chart. */
 export function BranchRankingChart({ branches }: { branches: { branch: { name: string }; healthScore: number }[] }) {
   return (
-    <div className={CHART_CARD}>
-      <p className="mb-2 text-[11px] font-bold text-gray-700">Branch Performance Ranking (Health Score)</p>
-      <ResponsiveContainer width="100%" height={Math.max(160, branches.length * 40)}>
-        <BarChart data={branches.map((b) => ({ name: b.branch.name, score: b.healthScore }))} layout="vertical" margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+    <Panel title="Branch Performance Ranking (Health Score)" bodyClass="p-2">
+      <ResponsiveContainer width="100%" height={Math.max(170, branches.length * 34 + 46)}>
+        <BarChart data={branches.map((b) => ({ name: b.branch.name, score: b.healthScore }))} layout="vertical" margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
           <XAxis type="number" domain={[0, 100]} tick={TICK} axisLine={false} tickLine={false} />
-          <YAxis type="category" dataKey="name" tick={TICK} axisLine={false} tickLine={false} width={120} />
+          <YAxis type="category" dataKey="name" tick={<CategoryTick />} axisLine={false} tickLine={false} width={NAME_WIDTH} />
           <Tooltip />
-          <Bar dataKey="score" name="Health Score" radius={[0, 4, 4, 0]}>
+          <Bar dataKey="score" name="Health Score" barSize={14}>
             {branches.map((b, i) => <Cell key={i} fill={b.healthScore >= 70 ? "#10b981" : b.healthScore >= 50 ? "#f59e0b" : "#ef4444"} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-    </div>
+    </Panel>
   );
 }
 
@@ -76,20 +77,21 @@ export function InvestmentPerformanceChart({ projects }: { projects: { project: 
   if (projects.length === 0) return null;
   const data = projects.map((p) => ({ name: p.project.name, npv: p.metrics.npv }));
   return (
-    <div className={CHART_CARD}>
-      <p className="mb-2 text-[11px] font-bold text-gray-700">Investment Portfolio Performance (NPV)</p>
-      <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+    <Panel title="Investment Portfolio Performance (NPV)" bodyClass="p-2">
+      {/* Horizontal: project names are user-entered and were cut to a stub as angled X labels. */}
+      <ResponsiveContainer width="100%" height={Math.max(170, data.length * 34 + 46)}>
+        <BarChart data={data} layout="vertical" margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-          <XAxis dataKey="name" tick={TICK} axisLine={false} tickLine={false} interval={0} angle={-20} textAnchor="end" height={60} />
-          <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={tickFormatter} />
+          <XAxis type="number" tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
+          <YAxis type="category" dataKey="name" tick={<CategoryTick />} axisLine={false} tickLine={false} width={NAME_WIDTH} />
           <Tooltip formatter={tooltipFormatter((v) => fmtCategoryValue(v, "currency"))} />
-          <Bar dataKey="npv" name="NPV" radius={[4, 4, 0, 0]}>
+          <ReferenceLine x={0} stroke="#d1d5db" />
+          <Bar dataKey="npv" name="NPV" barSize={14}>
             {data.map((d, i) => <Cell key={i} fill={d.npv >= 0 ? "#10b981" : "#ef4444"} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-    </div>
+    </Panel>
   );
 }
 
@@ -101,18 +103,17 @@ export function ForecastVsActualChart({ snapshots }: { snapshots: any[] }) {
     return { label: new Date(s.targetStartDate).toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), forecast: revenueKpi?.predicted ?? 0 };
   });
   return (
-    <div className={CHART_CARD}>
-      <p className="mb-2 text-[11px] font-bold text-gray-700">Forecast Trend (Revenue)</p>
+    <Panel title="Forecast Trend (Revenue)" bodyClass="p-2">
       <ResponsiveContainer width="100%" height={220}>
         <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
           <XAxis dataKey="label" tick={TICK} axisLine={false} tickLine={false} />
-          <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={tickFormatter} />
+          <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
           <Tooltip formatter={tooltipFormatter((v) => fmtCategoryValue(v, "currency"))} />
           <Area type="monotone" dataKey="forecast" name="Forecasted Revenue" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.2} />
         </AreaChart>
       </ResponsiveContainer>
-    </div>
+    </Panel>
   );
 }
 
@@ -120,8 +121,7 @@ export function ForecastVsActualChart({ snapshots }: { snapshots: any[] }) {
 export function RevenueHeatMap({ points }: { points: { label: string; revenue: number }[] }) {
   const max = Math.max(...points.map((p) => p.revenue), 1);
   return (
-    <div className={CHART_CARD}>
-      <p className="mb-2 text-[11px] font-bold text-gray-700">Revenue Heat Map</p>
+    <Panel title="Revenue Heat Map" bodyClass="p-2">
       <div className="grid grid-cols-7 gap-1.5">
         {points.map((p) => {
           const intensity = Math.min(1, p.revenue / max);
@@ -132,6 +132,6 @@ export function RevenueHeatMap({ points }: { points: { label: string; revenue: n
           );
         })}
       </div>
-    </div>
+    </Panel>
   );
 }

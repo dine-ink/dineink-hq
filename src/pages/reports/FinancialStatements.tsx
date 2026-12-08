@@ -9,21 +9,30 @@ import {
   PrinterIcon,
 } from "@heroicons/react/24/outline";
 import { useAppSelector } from "@/store";
+import { useTabParam } from "@/hooks/useTabParam";
 import { useGetFinancialStatementQuery } from "@/store/api/reportsApi";
-import MobileTableCards from "@/components/common/MobileTableCards";
+import {
+  EmptyState,
+  Panel,
+  SegmentButton,
+  Segmented,
+  Skeleton,
+} from "@/components/common/dashboardUi";
 
-const STATEMENT_TYPES: { key: string; label: string }[] = [
+const STATEMENT_TYPES = [
   { key: "pnl", label: "Profit & Loss" },
   { key: "income", label: "Income Statement" },
   { key: "expense", label: "Expense Statement" },
-  { key: "foodCost", label: "Food Cost Report" },
-  { key: "labour", label: "Labour Report" },
-  { key: "utility", label: "Utility Report" },
-  { key: "branchSummary", label: "Branch Financial Summary" },
-  { key: "restaurantSummary", label: "Restaurant Financial Summary" },
-];
+  { key: "foodCost", label: "Food Cost" },
+  { key: "labour", label: "Labour" },
+  { key: "utility", label: "Utility" },
+  { key: "branchSummary", label: "Branch Summary" },
+  { key: "restaurantSummary", label: "Restaurant Summary" },
+] as const;
 
-const PERIODS: { key: string; label: string }[] = [
+const STATEMENT_KEYS = STATEMENT_TYPES.map((t) => t.key) as unknown as readonly (typeof STATEMENT_TYPES)[number]["key"][];
+
+const PERIODS = [
   { key: "today", label: "Today" },
   { key: "currentWeek", label: "This Week" },
   { key: "currentMonth", label: "This Month" },
@@ -47,12 +56,21 @@ const fmtValue = (row: { value: number | string; unit?: string }) => {
   return `₹${Math.round(row.value).toLocaleString("en-IN")}`;
 };
 
+/** A negative figure on a statement is a loss or a credit — worth seeing without reading the sign. */
+const valueTone = (row: { value: number | string }) =>
+  typeof row.value === "number" && row.value < 0 ? "text-red-700" : "text-gray-900";
+
 export default function FinancialStatements() {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
 
-  const [statementType, setStatementType] = useState("pnl");
+  // In the URL, so a particular statement can be reloaded, bookmarked or sent
+  // to someone — these are eight distinct documents, not a filter on one.
+  const [statementType, setStatementType] = useTabParam(STATEMENT_KEYS, "pnl");
   const [period, setPeriod] = useState("currentMonth");
+
+  const ready = Boolean(user?.restaurantId && selectedBranch?.id);
+
   // Keyed by statement type and period, so switching between P&L, balance
   // sheet and cash flow — which people do repeatedly while reading — no longer
   // refetches each one every time.
@@ -67,9 +85,8 @@ export default function FinancialStatements() {
       statementType,
       period,
     },
-    { skip: !user?.restaurantId || !selectedBranch?.id },
+    { skip: !ready },
   );
-  const error = isError ? "Failed to load statement" : null;
 
   const handleExportPDF = () => {
     if (!statement) return;
@@ -144,145 +161,158 @@ export default function FinancialStatements() {
 
   const handlePrint = () => window.print();
 
+  const exportButtons = (
+    <div className="flex flex-wrap items-center gap-1 print:hidden">
+      <button type="button" onClick={handleExportPDF} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> PDF</button>
+      <button type="button" onClick={handleExportExcel} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> Excel</button>
+      <button type="button" onClick={handleExportCSV} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> CSV</button>
+      <button type="button" onClick={handlePrint} className="flex items-center gap-1 rounded-md bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000]"><PrinterIcon className="h-3 w-3" /> Print</button>
+    </div>
+  );
+
   return (
     <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
-      <div className="mx-auto flex h-full w-full flex-col gap-4 overflow-hidden">
-        {/* HEADER */}
-        <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm print:hidden">
-          <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000] shadow-sm">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        <div className="border border-gray-200 bg-white print:hidden">
+          <div className="flex flex-col gap-2 px-3 py-2.5 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#b10000]">
                 <DocumentTextIcon className="h-4 w-4 text-white" />
               </div>
               <div>
-                <h1 className="text-[22px] font-black leading-none tracking-tight text-gray-900">
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
                   Financial Statements
                 </h1>
-                <p className="mt-1 text-[12px] text-gray-500">
-                  Daily/Monthly/Quarterly/Yearly statements from the shared
-                  finance engine
+                <p className="text-[11px] leading-tight text-gray-500">
+                  Daily, monthly, quarterly and yearly statements from the shared finance engine
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Statement type"
-                value={statementType}
-                onChange={(e) => setStatementType(e.target.value)}
-                className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
+            <Segmented>
+              {PERIODS.map((p) => (
+                <SegmentButton key={p.key} active={period === p.key} onClick={() => setPeriod(p.key)}>
+                  {p.label}
+                </SegmentButton>
+              ))}
+            </Segmented>
+          </div>
+
+          {/* The eight statements are the page's primary navigation, so they read
+              as a row of choices rather than hiding inside a dropdown. */}
+          <div className="flex flex-wrap items-center gap-1 border-t border-gray-200 bg-gray-50 px-3 py-1.5">
+            {STATEMENT_TYPES.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setStatementType(t.key)}
+                aria-current={statementType === t.key ? "page" : undefined}
+                className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                  statementType === t.key
+                    ? "border-[#b10000] bg-[#b10000] text-white"
+                    : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                }`}
               >
-                {STATEMENT_TYPES.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Statement period"
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
-                className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
-              >
-                {PERIODS.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {t.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* CONTENT */}
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-sm print:border-none print:shadow-none">
-          {loading && (
-            <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">
-              Loading statement…
+        <div className="min-h-0 flex-1 overflow-y-auto border border-gray-200 bg-white p-3 print:border-none print:p-0">
+          {!ready && (
+            <Panel title="Financial Statements">
+              <EmptyState title="Select a branch to view its statements." />
+            </Panel>
+          )}
+
+          {ready && loading && (
+            <div className="space-y-2">
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-80 w-full" />
             </div>
           )}
-          {!loading && error && (
-            <div className="flex h-40 items-center justify-center text-[12px] text-red-500">
-              {error}
-            </div>
+
+          {ready && !loading && isError && (
+            <Panel title="Financial Statements">
+              <EmptyState title="Couldn't load this statement. Check the connection and try again." />
+            </Panel>
           )}
-          {!loading && !error && statement && (
-            <div className="space-y-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+
+          {ready && !loading && !isError && statement && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border border-gray-200 bg-white px-3 py-2 print:border-none print:px-0">
                 <div>
-                  <h2 className="text-[18px] font-bold text-gray-900">
-                    {statement.title}
-                  </h2>
-                  <p className="text-[12px] text-gray-500">
-                    {statement.subtitle}
-                  </p>
+                  <h2 className="text-[14px] font-bold text-gray-900">{statement.title}</h2>
+                  <p className="text-[11px] text-gray-500">{statement.subtitle}</p>
                 </div>
-                <div className="flex flex-wrap gap-2 print:hidden">
-                  <button
-                    type="button"
-                    onClick={handleExportPDF}
-                    className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-                  >
-                    <ArrowDownTrayIcon className="h-3.5 w-3.5" /> PDF
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportExcel}
-                    className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-                  >
-                    <ArrowDownTrayIcon className="h-3.5 w-3.5" /> Excel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportCSV}
-                    className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-                  >
-                    <ArrowDownTrayIcon className="h-3.5 w-3.5" /> CSV
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handlePrint}
-                    className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000]"
-                  >
-                    <PrinterIcon className="h-3.5 w-3.5" /> Print
-                  </button>
-                </div>
+                {exportButtons}
               </div>
 
-              {statement.sections.length === 0 && (
-                <div className="flex h-32 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-[12px] text-gray-400">
-                  No data for this period.
-                </div>
-              )}
-
-              {statement.sections.map((section: any, i: number) => (
-                <div
-                  key={i}
-                  className="overflow-hidden rounded-xl border border-gray-200"
-                >
-                  <div className="bg-gray-50 px-4 py-2 text-[13px] font-bold text-gray-900">
-                    {section.title}
+              {statement.sections.length === 0 ? (
+                <Panel title="Statement">
+                  <EmptyState title="No data for this period." />
+                </Panel>
+              ) : (
+                /*
+                 * One panel, with the sections flowed into newspaper columns.
+                 *
+                 * A single full-width column threw each label to the left edge
+                 * and its figure to the right with a screen of nothing between
+                 * them; constraining it to a document measure fixed that but
+                 * left the screen half empty. Columns solve both: the width
+                 * carries actual content, and each label sits beside its figure.
+                 *
+                 * Reading order survives because CSS columns fill top-to-bottom
+                 * before wrapping — the P&L still reads Revenue → COGS → Gross
+                 * Profit → Expenses → Net Result, down one column then the next.
+                 * `break-inside-avoid` keeps a section from splitting across the
+                 * gap, and the column rule separates them without a box each.
+                 */
+                <Panel bodyClass="p-3">
+                  <div className="columns-1 gap-8 [column-rule:1px_solid_#e5e7eb] lg:columns-2 2xl:columns-3 print:columns-2">
+                    {statement.sections.map((section: any, i: number) => (
+                      <section key={i} className="mb-4 break-inside-avoid last:mb-0">
+                        <h3 className="mb-1 bg-gray-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                          {section.title}
+                        </h3>
+                        <table className="w-full text-[12px]">
+                          <tbody>
+                            {section.rows.map((r: any, j: number) => (
+                              <tr
+                                key={j}
+                                className={r.isTotal ? "" : "transition-colors hover:bg-gray-50/60"}
+                              >
+                                <td
+                                  className={`py-1 pr-3 ${
+                                    r.isTotal
+                                      ? "border-t border-gray-300 pl-2 pt-1.5 font-bold text-gray-900"
+                                      : "pl-4 text-gray-700"
+                                  }`}
+                                >
+                                  {r.label}
+                                </td>
+                                {/* tabular-nums so the rupee figures line up digit
+                                    for digit down the column — the one thing a
+                                    statement must get right. */}
+                                <td
+                                  className={`w-px whitespace-nowrap py-1 pl-4 pr-2 text-right tabular-nums ${
+                                    r.isTotal
+                                      ? "border-t border-gray-300 pt-1.5 font-bold"
+                                      : "font-semibold"
+                                  } ${valueTone(r)}`}
+                                >
+                                  {fmtValue(r)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </section>
+                    ))}
                   </div>
-                  {/* Two columns — label and value — so this fits any phone.
-                      No min-width and no scroll container: both would force a
-                      horizontal scroll for no reason. */}
-                  <table className="w-full text-[13px]">
-                    <tbody>
-                      {section.rows.map((r: any, j: number) => (
-                        <tr
-                          key={j}
-                          className={`border-t border-gray-100 ${r.isTotal ? "bg-red-50/40 font-bold text-gray-900" : "text-gray-700"}`}
-                        >
-                          <td className="px-4 py-2">{r.label}</td>
-                          <td className="px-4 py-2 text-right">
-                            {fmtValue(r)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ))}
+                </Panel>
+              )}
             </div>
           )}
         </div>

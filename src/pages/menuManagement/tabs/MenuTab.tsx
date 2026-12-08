@@ -5,6 +5,7 @@ import {
   MagnifyingGlassIcon,
   ChevronDownIcon,
 } from "@heroicons/react/24/outline";
+import { Dialog as HeadlessDialog, DialogTitle } from "@headlessui/react";
 import MobileTableCards from "@/components/common/MobileTableCards";
 import { isVegType } from "@/pages/menuManagement/menuDisplay";
 import type { UseMenuItemsEditor } from "@/pages/menuManagement/useMenuItemsEditor";
@@ -58,81 +59,67 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
   const menuPager = usePagination(filteredMenuItems ?? [], 10);
   return (
     <>
-            <div className="space-y-4">
-              {/* ================= HEADER ================= */}
-
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                {/* LEFT */}
-                <div>
-                  <div className="inline-flex items-center gap-2 rounded-full bg-[#b10000]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#b10000]">
-                    Menu Center
-                  </div>
-
-                  <h2 className="mt-2 text-[24px] font-black tracking-tight text-gray-900">
-                    Menu Items
-                  </h2>
-
-                  <p className="mt-1 text-[13px] text-gray-500">
-                    Manage pricing, categories & availability
-                  </p>
-                </div>
-
-                {/* RIGHT */}
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setShowMenuCategory((v) => !v)}
-                    className="h-11 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-[13px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
-                  >
-                    + Category
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditingItem(null);
-                      setItemForm(blankItemForm);
-                      setShowAddItemForm(true);
-                    }}
-                    className="h-11 rounded-xl bg-[#b10000] px-4 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#950000]"
-                  >
-                    + Add Item
-                  </button>
-                </div>
-              </div>
-
-              {/* ── INLINE ADD CATEGORY ── */}
-              {showMenuCategory && (
-                <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100">
-                    <FolderIcon className="h-4 w-4 text-emerald-600" />
-                  </div>
-                  <input
-                    autoFocus
-                    value={menuCatName}
-                    onChange={(e) => setMenuCatName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleCreateMenuCategory();
-                      if (e.key === "Escape") setShowMenuCategory(false);
-                    }}
-                    placeholder="Category name (e.g. Starters, Mains, Desserts…)"
-                    className="flex-1 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-                  />
-                  <button
-                    onClick={handleCreateMenuCategory}
-                    className="flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-[12px] font-semibold text-white transition hover:bg-emerald-700"
-                  >
-                    <PlusIcon className="h-3.5 w-3.5" /> Add
-                  </button>
-                  <button
-                    onClick={() => setShowMenuCategory(false)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
-                  >
-                    <XMarkIcon className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
-
+            <div className="space-y-2">
               {/* ================= TABLE ================= */}
+              {/* The tab's own "Menu Center / Menu Items / Manage pricing,
+                  categories & availability" header block is gone: the page
+                  header directly above says the same thing, and it was costing
+                  roughly a fifth of the screen to repeat it. The two actions it
+                  carried moved into the table's own header strip. */}
 
-              <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="flex items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-3 py-1.5">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">Menu Items</h3>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setShowMenuCategory((v) => !v)}
+                      className="border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-100"
+                    >
+                      + Category
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditingItem(null);
+                        setItemForm(blankItemForm);
+                        setShowAddItemForm(true);
+                      }}
+                      className="bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000]"
+                    >
+                      + Add Item
+                    </button>
+                  </div>
+                </div>
+
+                {/* ── INLINE ADD CATEGORY ── */}
+                {showMenuCategory && (
+                  <div className="flex items-center gap-2 border-b border-gray-200 bg-gray-50/60 px-3 py-1.5">
+                    <FolderIcon className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                    <input
+                      autoFocus
+                      value={menuCatName}
+                      onChange={(e) => setMenuCatName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleCreateMenuCategory();
+                        if (e.key === "Escape") setShowMenuCategory(false);
+                      }}
+                      placeholder="Category name (e.g. Starters, Mains, Desserts…)"
+                      className="h-7 flex-1 border border-gray-200 bg-white px-2 text-[12px] outline-none focus:border-red-300"
+                    />
+                    <button
+                      onClick={handleCreateMenuCategory}
+                      className="flex h-7 items-center gap-1 bg-[#b10000] px-2 text-[11px] font-semibold text-white transition hover:bg-[#950000]"
+                    >
+                      <PlusIcon className="h-3 w-3" /> Add
+                    </button>
+                    <button
+                      onClick={() => setShowMenuCategory(false)}
+                      aria-label="Cancel adding a category"
+                      className="flex h-7 w-7 items-center justify-center border border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
+                    >
+                      <XMarkIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
                 {/* The filter widgets on this table live in its header row, so
                     it cannot become generic cards — phones get the purpose-built
                     accordion below instead. */}
@@ -140,15 +127,15 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                   <table className="min-w-full">
                     {/* HEADER */}
 
-                    <thead className="border-b border-gray-100 bg-gray-50/80">
+                    <thead className="border-b border-gray-200 bg-gray-50">
                       {/* FILTER ROW */}
 
-                      <tr className="border-b border-gray-100 bg-gray-50/70">
+                      <tr className="border-b border-gray-200">
                         {/* ITEM SEARCH */}
 
-                        <th className="px-5 py-3">
+                        <th className="px-3 py-1.5">
                           <div>
-                            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
                               Item
                             </p>
 
@@ -156,16 +143,16 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                               placeholder="Search item..."
                               value={itemSearch}
                               onChange={(e) => setItemSearch(e.target.value)}
-                              className="h-9 w-full rounded-xl border border-gray-200 bg-white px-3 text-[12px] font-medium text-gray-700 outline-none transition-all duration-200 placeholder:text-gray-400 hover:border-red-200 focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                              className="h-7 w-full border border-gray-200 bg-white px-2 text-[12px] text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-red-300"
                             />
                           </div>
                         </th>
 
                         {/* CATEGORY */}
 
-                        <th className="px-5 py-3">
+                        <th className="px-3 py-1.5">
                           <div>
-                            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
                               Category
                             </p>
 
@@ -175,7 +162,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                                 onChange={(e) =>
                                   setItemCatFilter(e.target.value)
                                 }
-                                className="h-9 w-full appearance-none rounded-xl border border-gray-200 bg-white pl-3 pr-9 text-[12px] font-medium text-gray-700 outline-none transition-all duration-200 hover:border-red-200 focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                                className="h-7 w-full appearance-none border border-gray-200 bg-white pl-2 pr-7 text-[12px] text-gray-700 outline-none transition focus:border-red-300"
                               >
                                 <option value="">All Categories</option>
                                 {categories.map((cat: any) => (
@@ -187,7 +174,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                               {/* CUSTOM ARROW */}
 
-                              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+                              <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
                                 <svg
                                   className="h-3.5 w-3.5 text-gray-400"
                                   fill="none"
@@ -208,9 +195,9 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                         {/* TYPE */}
 
-                        <th className="px-5 py-3">
+                        <th className="px-3 py-1.5">
                           <div>
-                            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
                               Type
                             </p>
 
@@ -220,7 +207,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                                 onChange={(e) =>
                                   setItemTypeFilter(e.target.value)
                                 }
-                                className="h-9 w-full appearance-none rounded-xl border border-gray-200 bg-white pl-3 pr-9 text-[12px] font-medium text-gray-700 outline-none transition-all duration-200 hover:border-red-200 focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                                className="h-7 w-full appearance-none border border-gray-200 bg-white pl-2 pr-7 text-[12px] text-gray-700 outline-none transition focus:border-red-300"
                               >
                                 <option value="">All Types</option>
                                 <option value="VEG">Veg</option>
@@ -229,7 +216,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                               {/* CUSTOM ARROW */}
 
-                              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+                              <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
                                 <svg
                                   className="h-3.5 w-3.5 text-gray-400"
                                   fill="none"
@@ -250,9 +237,9 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                         {/* PRICE */}
 
-                        <th className="px-5 py-3">
+                        <th className="px-3 py-1.5">
                           <div>
-                            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
                               Price
                             </p>
 
@@ -262,7 +249,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                                 onChange={(e) =>
                                   setItemPriceSort(e.target.value)
                                 }
-                                className="h-9 w-full appearance-none rounded-xl border border-gray-200 bg-white pl-3 pr-9 text-[12px] font-medium text-gray-700 outline-none transition-all duration-200 hover:border-red-200 focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                                className="h-7 w-full appearance-none border border-gray-200 bg-white pl-2 pr-7 text-[12px] text-gray-700 outline-none transition focus:border-red-300"
                               >
                                 <option value="">Sort Price</option>
                                 <option value="asc">Low to High</option>
@@ -271,7 +258,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                               {/* CUSTOM ARROW */}
 
-                              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+                              <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
                                 <svg
                                   className="h-3.5 w-3.5 text-gray-400"
                                   fill="none"
@@ -292,9 +279,9 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                         {/* STATUS */}
 
-                        <th className="px-5 py-3">
+                        <th className="px-3 py-1.5">
                           <div>
-                            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
                               Status
                             </p>
 
@@ -304,7 +291,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                                 onChange={(e) =>
                                   setItemAvailFilter(e.target.value)
                                 }
-                                className="h-9 w-full appearance-none rounded-xl border border-gray-200 bg-white pl-3 pr-9 text-[12px] font-medium text-gray-700 outline-none transition-all duration-200 hover:border-red-200 focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                                className="h-7 w-full appearance-none border border-gray-200 bg-white pl-2 pr-7 text-[12px] text-gray-700 outline-none transition focus:border-red-300"
                               >
                                 <option value="">All Status</option>
                                 <option value="Available">Available</option>
@@ -313,7 +300,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                               {/* CUSTOM ARROW */}
 
-                              <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+                              <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
                                 <svg
                                   className="h-3.5 w-3.5 text-gray-400"
                                   fill="none"
@@ -334,14 +321,13 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                         {/* ACTION */}
 
-                        <th className="px-5 py-3">
-                          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                        {/* No dashed "Controls" placeholder under this one: it
+                            filled the cell to match the filter inputs beside it
+                            and said nothing. */}
+                        <th className="px-3 py-1.5 text-right">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                             Actions
                           </p>
-
-                          <div className="flex h-9 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white text-[11px] font-medium text-gray-400">
-                            Controls
-                          </div>
                         </th>
                       </tr>
                     </thead>
@@ -357,23 +343,23 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                           >
                             {/* ITEM */}
 
-                            <td className="px-5 py-4">
-                              <div className="flex items-center gap-3">
+                            <td className="px-3 py-1.5">
+                              <div className="flex items-center gap-2">
                                 {/* IMAGE / AVATAR */}
 
-                                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#b10000] text-[14px] font-bold text-white">
+                                <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-[#b10000] text-[12px] font-bold text-white">
                                   {item.name?.charAt(0)}
                                 </div>
 
                                 {/* INFO */}
 
-                                <div>
-                                  <p className="text-[15px] font-semibold text-gray-900">
+                                <div className="min-w-0">
+                                  <p className="truncate text-[12px] font-semibold text-gray-900">
                                     {item.name}
                                   </p>
 
-                                  <p className="mt-0.5 text-[11px] text-gray-400">
-                                    Item ID #{item.id}
+                                  <p className="text-[10px] tabular-nums text-gray-400">
+                                    #{item.id}
                                   </p>
                                 </div>
                               </div>
@@ -381,62 +367,63 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                             {/* CATEGORY */}
 
-                            <td className="px-5 py-4">
-                              <span className="text-[13px] font-medium text-gray-600">
+                            <td className="px-3 py-1.5">
+                              <span className="text-[12px] text-gray-600">
                                 {item.category?.name || "-"}
                               </span>
                             </td>
 
-                            {/* TYPE */}
+                            {/* TYPE — a dot, not a filled chip. Veg/non-veg on
+                                every row made the column a block of colour. */}
 
-                            <td className="px-5 py-4">
-                              <span
-                                className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                                  isVegType(item.type)
-                                    ? "bg-emerald-50 text-emerald-600"
-                                    : "bg-red-50 text-red-700"
-                                }`}
-                              >
+                            <td className="px-3 py-1.5">
+                              <span className="flex items-center gap-1.5 text-[11px] text-gray-600">
+                                <span
+                                  className={`h-2 w-2 shrink-0 ${
+                                    isVegType(item.type) ? "bg-emerald-600" : "bg-red-600"
+                                  }`}
+                                />
                                 {isVegType(item.type) ? "Veg" : "Non Veg"}
                               </span>
                             </td>
 
                             {/* PRICE */}
 
-                            <td className="px-5 py-4">
-                              <p className="text-[15px] font-black text-gray-900">
+                            <td className="px-3 py-1.5 text-right">
+                              <p className="text-[12px] font-bold tabular-nums text-gray-900">
                                 ₹{item.price}
                               </p>
                             </td>
 
                             {/* STATUS */}
 
-                            <td className="px-5 py-4">
+                            <td className="px-3 py-1.5">
                               <span
-                                className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                                  item.isAvailable
-                                    ? "bg-emerald-50 text-emerald-600"
-                                    : "bg-gray-100 text-gray-500"
+                                className={`text-[11px] font-semibold ${
+                                  item.isAvailable ? "text-emerald-700" : "text-gray-400"
                                 }`}
                               >
                                 {item.isAvailable ? "Available" : "Unavailable"}
                               </span>
                             </td>
 
-                            {/* ACTIONS */}
+                            {/* ACTIONS — one neutral button family. Four
+                                differently-tinted pills per row turned the
+                                column into a swatch chart, with no ranking
+                                between them implied or intended. */}
 
-                            <td className="px-5 py-4">
-                              <div className="flex justify-end gap-2">
+                            <td className="px-3 py-1.5">
+                              <div className="flex justify-end gap-1">
                                 <button
                                   onClick={() => handleToggleAvailability(item)}
-                                  className={`rounded-xl border px-3 py-2 text-[12px] font-semibold transition ${item.isAvailable ? "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100" : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                                  className="border border-gray-200 px-1.5 py-0.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-50"
                                 >
                                   {item.isAvailable ? "Mark Off" : "Mark On"}
                                 </button>
                                 <button
                                   onClick={() => openAttachModal(item)}
                                   title="Manage add-ons for this item"
-                                  className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-[12px] font-semibold text-violet-700 transition hover:bg-violet-100"
+                                  className="border border-gray-200 px-1.5 py-0.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-50"
                                 >
                                   Add-Ons
                                 </button>
@@ -454,13 +441,13 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                                     });
                                     setShowAddItemForm(true);
                                   }}
-                                  className="rounded-xl border border-gray-200 px-3 py-2 text-[12px] font-semibold text-gray-700 transition hover:bg-gray-50"
+                                  className="border border-gray-200 px-1.5 py-0.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-50"
                                 >
                                   Edit
                                 </button>
                                 <button
                                   onClick={() => handleDeleteMenuItem(item.id)}
-                                  className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 transition hover:bg-red-100"
+                                  className="border border-danger-200 px-1.5 py-0.5 text-[11px] font-semibold text-danger-600 transition hover:bg-danger-50"
                                 >
                                   Delete
                                 </button>
@@ -472,7 +459,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                         <tr>
                           <td
                             colSpan={6}
-                            className="px-6 py-16 text-center text-sm text-gray-400"
+                            className="px-3 py-6 text-center text-[12px] text-gray-400"
                           >
                             {itemSearch ||
                             itemCatFilter ||
@@ -651,7 +638,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
 
                                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                                       <span
-                                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                        className={`inline-flex px-2 py-0.5 text-[10px] font-semibold ${
                                           isVegType(item.type)
                                             ? "bg-emerald-50 text-emerald-600"
                                             : "bg-red-50 text-red-700"
@@ -660,7 +647,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                                         {isVegType(item.type) ? "Veg" : "Non Veg"}
                                       </span>
                                       <span
-                                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                        className={`inline-flex px-2 py-0.5 text-[10px] font-semibold ${
                                           item.isAvailable
                                             ? "bg-emerald-50 text-emerald-600"
                                             : "bg-gray-100 text-gray-500"
@@ -730,27 +717,38 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
               </div>
             </div>
           {/* ── ADD / EDIT ITEM MODAL ── */}
-          {showAddItemForm && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-              onClick={() => setShowAddItemForm(false)}
-            >
-              <div
-                className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-[17px] font-bold text-gray-900">
+          {/* Headless UI's Dialog, for the same reasons OperationsTab's modal
+              uses it: this was a bare pair of divs with no role, no aria-modal,
+              nothing naming it, no Escape, and focus free to tab out to the
+              table behind it.
+
+              No <DialogPanel>, deliberately — Headless UI closes on a click
+              outside the panel only when one exists, so omitting it makes the
+              backdrop part of the dialog. A slip of the mouse used to discard a
+              half-filled item form with no draft kept and no undo. Dismissing
+              is now something you have to mean: Cancel, the close button, or
+              Escape. */}
+          <HeadlessDialog
+            open={showAddItemForm}
+            onClose={() => setShowAddItemForm(false)}
+            className="relative z-50"
+          >
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+              <div className="w-full max-w-md border border-gray-200 bg-white p-3 shadow-xl max-h-[90vh] overflow-y-auto">
+                <div className="mb-2 flex items-center justify-between">
+                  <DialogTitle className="text-[13px] font-bold text-gray-900">
                     {editingItem ? "Edit Item" : "Add Menu Item"}
-                  </h3>
+                  </DialogTitle>
                   <button
+                    type="button"
                     onClick={() => setShowAddItemForm(false)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50"
+                    aria-label="Close"
+                    className="flex h-6 w-6 items-center justify-center border border-gray-200 text-gray-500 hover:bg-gray-50"
                   >
                     <XMarkIcon className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-2">
                   <div>
                     <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-gray-500">
                       Item Name <span className="text-danger-600">*</span>
@@ -764,10 +762,10 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                         }))
                       }
                       placeholder="e.g. Paneer Butter Masala"
-                      className="h-9 w-full rounded-xl border border-gray-200 px-3 text-[13px] outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                      className="h-7 w-full border border-gray-200 px-2 text-[12px] outline-none focus:border-red-300"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-gray-500">
                         Category
@@ -780,7 +778,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                             categoryId: e.target.value,
                           }))
                         }
-                        className="h-9 w-full rounded-xl border border-gray-200 px-3 text-[13px] outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                        className="h-7 w-full border border-gray-200 px-2 text-[12px] outline-none focus:border-red-300"
                       >
                         <option value="">No Category</option>
                         {categories.map((cat: any) => (
@@ -802,14 +800,14 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                             type: e.target.value,
                           }))
                         }
-                        className="h-9 w-full rounded-xl border border-gray-200 px-3 text-[13px] outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                        className="h-7 w-full border border-gray-200 px-2 text-[12px] outline-none focus:border-red-300"
                       >
                         <option value="VEG">Veg</option>
                         <option value="NON_VEG">Non Veg</option>
                       </select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-gray-500">
                         Price (₹) <span className="text-danger-600">*</span>
@@ -825,7 +823,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                           }))
                         }
                         placeholder="0"
-                        className="h-9 w-full rounded-xl border border-gray-200 px-3 text-[13px] outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                        className="h-7 w-full border border-gray-200 px-2 text-[12px] outline-none focus:border-red-300"
                       />
                     </div>
                     <div>
@@ -843,7 +841,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                           }))
                         }
                         placeholder="0"
-                        className="h-9 w-full rounded-xl border border-gray-200 px-3 text-[13px] outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                        className="h-7 w-full border border-gray-200 px-2 text-[12px] outline-none focus:border-red-300"
                       />
                     </div>
                   </div>
@@ -860,7 +858,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                         }))
                       }
                       placeholder="Optional description"
-                      className="h-9 w-full rounded-xl border border-gray-200 px-3 text-[13px] outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
+                      className="h-7 w-full border border-gray-200 px-2 text-[12px] outline-none focus:border-red-300"
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -884,10 +882,10 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                     </label>
                   </div>
                 </div>
-                <div className="mt-5 flex justify-end gap-2">
+                <div className="mt-3 flex justify-end gap-2">
                   <button
                     onClick={() => setShowAddItemForm(false)}
-                    className="rounded-xl border border-gray-200 px-4 py-2 text-[13px] font-semibold text-gray-700 hover:bg-gray-50"
+                    className="border border-gray-200 px-3 py-1 text-[12px] font-semibold text-gray-700 hover:bg-gray-50"
                   >
                     Cancel
                   </button>
@@ -896,7 +894,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                     disabled={
                       savingItem || !itemForm.name.trim() || !itemForm.price
                     }
-                    className="rounded-xl bg-[#b10000] px-5 py-2 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#950000] disabled:opacity-50"
+                    className="bg-[#b10000] px-3 py-1 text-[12px] font-semibold text-white transition hover:bg-[#950000] disabled:opacity-50"
                   >
                     {savingItem
                       ? "Saving…"
@@ -907,7 +905,7 @@ export default function MenuTab({ editor, categories, openAttachModal }: MenuTab
                 </div>
               </div>
             </div>
-      )}
+          </HeadlessDialog>
     </>
   );
 }

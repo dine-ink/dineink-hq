@@ -15,7 +15,7 @@ export function ProgressIndicator({ value, label, className = "" }: ProgressIndi
     <div className={className}>
       {label && <p className="mb-1 text-[11px] text-gray-500">{label}</p>}
       <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100"
+        className="h-1.5 w-full overflow-hidden bg-gray-100"
         role="progressbar"
         aria-valuenow={determinate ? Math.round(value) : undefined}
         aria-valuemin={0}
@@ -23,11 +23,11 @@ export function ProgressIndicator({ value, label, className = "" }: ProgressIndi
       >
         {determinate ? (
           <div
-            className="h-full rounded-full bg-primary-600 transition-all duration-300"
+            className="h-full bg-primary-600 transition-all duration-300"
             style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
           />
         ) : (
-          <div className="h-full w-1/3 animate-pulse rounded-full bg-primary-600" />
+          <div className="h-full w-1/3 animate-pulse bg-primary-600" />
         )}
       </div>
     </div>

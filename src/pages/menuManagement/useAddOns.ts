@@ -34,10 +34,39 @@ export interface AddOnOptionDraft {
   price: string;
 }
 
+/**
+ * How many menu items a group is attached to — or that we do not know.
+ *
+ * The tab read `group.menuItems?.length || 0` and printed the answer as fact,
+ * so a payload that carried no `menuItems` relation rendered "0 items attached"
+ * — the same sentence as a group genuinely attached to nothing. Attaching is
+ * done from the Menu tab's modal, so nobody standing on this tab would ever
+ * catch the difference; they would just see work they had done reported as not
+ * done, and re-do it.
+ *
+ * The list endpoint does include the relation today
+ * (`getAddOnGroupsService`: `menuItems: { select: { menuItemId: true } }`), but
+ * `createAddOnGroupService` does not — it includes only `options` — and the
+ * query is typed `any[]`, so nothing but this check stands between a group from
+ * the wrong shape and a confident wrong number. Absent is not zero: say so.
+ */
+export function attachedItemsLabel(group: any): string {
+  if (!Array.isArray(group?.menuItems)) return "attachments not loaded";
+  const n = group.menuItems.length;
+  return `${n} item${n === 1 ? "" : "s"} attached`;
+}
+
 export interface UseAddOns {
   addOnGroups: any[];
   newGroupName: string;
   setNewGroupName: (name: string) => void;
+  /**
+   * Whether Add Group would do anything. The input's Enter handler called
+   * createGroup() unconditionally while the button was `disabled` on the
+   * trimmed name, so the same empty field answered two ways: Enter warned,
+   * the button did nothing at all. One condition, read by both.
+   */
+  canCreateGroup: boolean;
   newOptionForm: Record<number, AddOnOptionDraft>;
   setNewOptionForm: React.Dispatch<
     React.SetStateAction<Record<number, AddOnOptionDraft>>
@@ -61,6 +90,8 @@ export function useAddOns(): UseAddOns {
     { skip: !user?.restaurantId },
   );
 
+  const canCreateGroup = newGroupName.trim().length > 0;
+
   const [createAddOnGroup] = useCreateAddOnGroupMutation();
   const [deleteAddOnGroup] = useDeleteAddOnGroupMutation();
   const [createAddOnOption] = useCreateAddOnOptionMutation();
@@ -68,7 +99,9 @@ export function useAddOns(): UseAddOns {
 
   const createGroup = async () => {
     if (!user?.restaurantId) return;
-    if (!newGroupName.trim()) {
+    // Still guarded here even though both UI paths now check `canCreateGroup`
+    // first: this is the last line, not the only one.
+    if (!canCreateGroup) {
       notify("Enter a name for the add-on group first.", "warning");
       return;
     }
@@ -95,6 +128,20 @@ export function useAddOns(): UseAddOns {
       // failed delete showed the group still there with nothing said about why.
       // `.unwrap()` makes a rejection throw, which is what keeps that fixed.
       await deleteAddOnGroup(id).unwrap();
+      // The half-typed option under the group goes with the group. `newOptionForm`
+      // is keyed by group id and nothing ever removed an entry, so drafts piled up
+      // for the whole session — invisible, because the row that rendered them was
+      // gone. Harmless until an id comes back: the server soft-deletes, so it will
+      // not reuse one today, but a group re-created into a recycled id would open
+      // with a stranger's "Extra Cheese / 40" already in its fields, and that is
+      // the kind of bug nobody believes. Only on success — a failed delete leaves
+      // the group on screen, and its draft with it.
+      setNewOptionForm((prev) => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
     } catch {
       notify("Failed to delete that add-on group");
     }
@@ -133,6 +180,21 @@ export function useAddOns(): UseAddOns {
   };
 
   const deleteOption = async (id: number) => {
+    // Deleting a whole group asked first; deleting one priced option did not,
+    // which had the guard on the wrong button. The group's Delete sits once per
+    // group, while Remove sits on every option row under the cursor — and the
+    // delete is permanent, with no undo and no soft delete behind it. Name the
+    // option and its price so the row being destroyed is unambiguous.
+    const option = addOnGroups
+      .flatMap((g: any) => g.options ?? [])
+      .find((o: any) => o.id === id);
+    const what = option ? `"${option.name}" (₹${option.price})` : "this option";
+    const confirmed = await confirmAction({
+      title: "Delete this add-on option?",
+      message: `${what} will be removed from the group.`,
+      confirmLabel: "Delete",
+    });
+    if (!confirmed) return;
     try {
       await deleteAddOnOption(id).unwrap();
     } catch {
@@ -144,6 +206,7 @@ export function useAddOns(): UseAddOns {
     addOnGroups,
     newGroupName,
     setNewGroupName,
+    canCreateGroup,
     newOptionForm,
     setNewOptionForm,
     createGroup,

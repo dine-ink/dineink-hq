@@ -417,14 +417,14 @@ export default function ProcurementIntelligence() {
                                 {r.supplierName}
                               </span>
                               {isCheapest && (
-                                <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                                <span className="bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
                                   Cheapest
                                 </span>
                               )}
                               {r.source === "MOCK" && (
                                 <span
                                   title="No live data captured yet for this ingredient — showing an estimate"
-                                  className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[9px] font-bold text-gray-500"
+                                  className="bg-gray-100 px-1.5 py-0.5 text-[9px] font-bold text-gray-500"
                                 >
                                   Estimated
                                 </span>
@@ -440,7 +440,7 @@ export default function ProcurementIntelligence() {
                           <td className="px-4 py-3 text-gray-600">{r.unit}</td>
                           <td className="px-4 py-3">
                             <span
-                              className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${availabilityStyle[r.availability] || availabilityStyle.UNKNOWN}`}
+                              className={`inline-flex px-2 py-0.5 text-[10px] font-bold ${availabilityStyle[r.availability] || availabilityStyle.UNKNOWN}`}
                             >
                               {availabilityLabel[r.availability] || "Unknown"}
                             </span>

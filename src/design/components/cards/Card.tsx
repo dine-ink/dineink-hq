@@ -13,7 +13,7 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 export function Card({ children, noPadding = false, className = "", ...rest }: CardProps) {
   return (
     <div
-      className={`overflow-hidden rounded-card border border-surface-border bg-surface-card shadow-card ${noPadding ? "" : "p-4"} ${className}`}
+      className={`overflow-hidden border border-surface-border bg-surface-card ${noPadding ? "" : "p-3"} ${className}`}
       {...rest}
     >
       {children}

@@ -1,8 +1,8 @@
-export { OnboardingProvider, useOnboarding, QUEST_PARAM } from "./OnboardingProvider";
+export { OnboardingProvider, useOnboarding, TASK_PARAM } from "./OnboardingProvider";
 export type { OnboardingContextValue } from "./OnboardingProvider";
-export { QuestLauncher } from "./QuestLauncher";
-export { QuestDrawer } from "./QuestDrawer";
+export { GuideLauncher } from "./GuideLauncher";
+export { GuideDrawer } from "./GuideDrawer";
 export { WelcomeTour } from "./WelcomeTour";
-export { QuestCoachmark } from "./QuestCoachmark";
+export { TaskTracker } from "./TaskTracker";
 export { GettingStartedCard } from "./GettingStartedCard";
-export * from "./quests";
+export * from "./tasks";

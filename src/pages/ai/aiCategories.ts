@@ -24,26 +24,40 @@ export const CATEGORY_LABELS: Record<string, string> = {
   insight: "Insight", risk: "Risk", opportunity: "Opportunity", recommendation: "Recommendation", anomaly: "Anomaly",
 };
 
-export const SEVERITY_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  critical: { bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
-  high: { bg: "bg-orange-50", text: "text-orange-700", border: "border-orange-200" },
-  medium: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  low: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  info: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
+/** `text` colours the severity label, `rail` the marker that carries it at a glance. */
+export const SEVERITY_STYLES: Record<string, { text: string; rail: string }> = {
+  critical: { text: "text-red-700", rail: "bg-red-600" },
+  high: { text: "text-orange-700", rail: "bg-orange-500" },
+  medium: { text: "text-amber-700", rail: "bg-amber-500" },
+  low: { text: "text-blue-700", rail: "bg-blue-500" },
+  info: { text: "text-gray-500", rail: "bg-gray-400" },
 };
+
+/**
+ * Insights arrive in whatever order the engines produced them. Sorting by this
+ * puts a critical risk above an informational note, which is the order an owner
+ * scanning the list needs rather than the order the server happened to emit.
+ */
+export const SEVERITY_RANK: Record<string, number> = {
+  critical: 0, high: 1, medium: 2, low: 3, info: 4,
+};
+
+export const HEALTH_STYLES: Record<string, { text: string; tone: string; blurb: string }> = {
+  excellent: { text: "text-emerald-700", tone: "emerald", blurb: "Performing ahead of plan" },
+  good: { text: "text-blue-700", tone: "blue", blurb: "Tracking close to plan" },
+  warning: { text: "text-amber-700", tone: "amber", blurb: "Drifting off plan" },
+  critical: { text: "text-red-700", tone: "red", blurb: "Needs action this week" },
+  "no-data": { text: "text-gray-500", tone: "gray", blurb: "Not enough data yet" },
+};
+
+/** Branch narratives carry a bare score with no status string, so derive one. */
+export const healthToneForScore = (score: number) =>
+  score >= 70 ? "emerald" : score >= 50 ? "amber" : "red";
 
 export const CONFIDENCE_STYLES: Record<string, string> = {
-  high: "text-emerald-700 bg-emerald-50",
-  medium: "text-amber-700 bg-amber-50",
-  low: "text-gray-600 bg-gray-100",
-};
-
-export const CATEGORY_BADGE_STYLES: Record<string, string> = {
-  insight: "bg-blue-50 text-blue-700",
-  risk: "bg-red-50 text-red-700",
-  opportunity: "bg-emerald-50 text-emerald-700",
-  recommendation: "bg-purple-50 text-purple-700",
-  anomaly: "bg-orange-50 text-orange-700",
+  high: "text-emerald-700",
+  medium: "text-amber-700",
+  low: "text-gray-500",
 };
 
 /** Canned conversational questions the Ask AI tab offers — each maps 1:1 to a Conversational Finance API endpoint (spec section 9's own example question set). */

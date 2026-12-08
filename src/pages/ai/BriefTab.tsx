@@ -1,242 +1,196 @@
-import { useState } from "react";
 import { useAppSelector } from "@/store";
 import { useGetAiExecutiveBriefQuery } from "@/store/api/aiApi";
-import { PERIOD_OPTIONS } from "./aiCategories";
+import { HEALTH_STYLES, healthToneForScore } from "./aiCategories";
 import InsightCard from "./InsightCard";
-import MobileTableCards from "@/components/common/MobileTableCards";
+import { EmptyState, Panel, ScoreBar, Skeleton, Tally } from "@/components/common/dashboardUi";
 import {
+  BuildingStorefrontIcon,
   ClipboardDocumentCheckIcon,
-  HeartIcon,
   ShieldExclamationIcon,
   TrophyIcon,
 } from "@heroicons/react/24/outline";
 
-const HEALTH_STYLE: Record<
-  string,
-  { text: string; border: string; bg: string }
-> = {
-  excellent: {
-    text: "text-emerald-700",
-    border: "border-emerald-200",
-    bg: "bg-emerald-50",
-  },
-  good: { text: "text-blue-700", border: "border-blue-200", bg: "bg-blue-50" },
-  warning: {
-    text: "text-amber-700",
-    border: "border-amber-200",
-    bg: "bg-amber-50",
-  },
-  critical: { text: "text-red-700", border: "border-red-200", bg: "bg-red-50" },
-  "no-data": {
-    text: "text-gray-500",
-    border: "border-gray-200",
-    bg: "bg-gray-50",
-  },
-};
+const SUMMARY_FIELDS = [
+  { key: "budgetPerformance", label: "Budget Performance" },
+  { key: "forecastSummary", label: "Forecast Summary" },
+  { key: "investmentUpdates", label: "Investment Updates" },
+] as const;
 
-export default function BriefTab() {
+export default function BriefTab({
+  scope,
+  period,
+}: {
+  scope: "branch" | "restaurant";
+  period: string;
+}) {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
 
-  const [scope, setScope] = useState<"branch" | "restaurant">("branch");
-  const [period, setPeriod] = useState("currentMonth");
+  const { data: brief = null, isFetching: loading } = useGetAiExecutiveBriefQuery(
+    {
+      restaurantId: user?.restaurantId as number,
+      period,
+      branchId: scope === "branch" ? selectedBranch?.id : undefined,
+    },
+    { skip: !user?.restaurantId },
+  );
 
-  const { data: brief = null, isFetching: loading } =
-    useGetAiExecutiveBriefQuery(
-      {
-        restaurantId: user?.restaurantId as number,
-        period,
-        branchId: scope === "branch" ? selectedBranch?.id : undefined,
-      },
-      { skip: !user?.restaurantId },
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        <Skeleton className="h-12 w-full " />
+        <Skeleton className="h-20 w-full " />
+        <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+          <Skeleton className="h-40 " />
+          <Skeleton className="h-40 " />
+        </div>
+      </div>
     );
+  }
 
-  const healthStyle = brief
-    ? HEALTH_STYLE[brief.businessHealth.status] || HEALTH_STYLE["no-data"]
-    : HEALTH_STYLE["no-data"];
+  if (!brief) {
+    return (
+      <Panel title="Executive Brief" icon={ClipboardDocumentCheckIcon}>
+        <EmptyState title="No brief available for this scope and period." />
+      </Panel>
+    );
+  }
+
+  const health = HEALTH_STYLES[brief.businessHealth.status] || HEALTH_STYLES["no-data"];
+  const priorities: string[] = brief.immediatePriorities ?? [];
+  const rankings: any[] = brief.branchRankings ?? [];
+  const wins: any[] = brief.biggestWins ?? [];
+  const risks: any[] = brief.biggestRisks ?? [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-            <button
-              type="button"
-              onClick={() => setScope("branch")}
-              className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "branch" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
-            >
-              {selectedBranch?.name || "This Branch"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("restaurant")}
-              className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "restaurant" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
-            >
-              Entire Restaurant
-            </button>
-          </div>
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
-          >
-            {PERIOD_OPTIONS.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+    <div className="space-y-2">
+      {/* HEALTH — one row: score, status, scale, and when it was generated. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border border-gray-200 bg-white px-3 py-2">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-gray-500">
+            Business Health
+          </span>
+          <span className={`text-[20px] font-bold leading-none tabular-nums ${health.text}`}>
+            {brief.businessHealth.overall}
+          </span>
+          <span className="text-[11px] text-gray-400">/100</span>
+          <span className={`text-[12px] font-semibold capitalize ${health.text}`}>
+            {brief.businessHealth.status.replace("-", " ")}
+          </span>
         </div>
-        {brief && (
-          <p className="text-[11px] text-gray-400">
+
+        <ScoreBar
+          score={brief.businessHealth.overall}
+          tone={health.tone}
+          className="min-w-[140px] max-w-[260px] flex-1"
+        />
+
+        <span className="text-[11px] text-gray-500">{health.blurb}</span>
+
+        {brief.generatedAt && (
+          <span className="ml-auto text-[10px] text-gray-400">
             Generated {new Date(brief.generatedAt).toLocaleString("en-IN")}
-          </p>
+          </span>
         )}
       </div>
 
-      {loading && (
-        <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">
-          Preparing today's brief…
-        </div>
-      )}
-
-      {!loading && brief && (
-        <>
-          <div
-            className={`rounded-2xl border ${healthStyle.border} ${healthStyle.bg} p-4 shadow-sm`}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={`flex h-14 w-14 items-center justify-center rounded-full border-4 ${healthStyle.border} bg-white`}
-              >
-                <HeartIcon className={`h-6 w-6 ${healthStyle.text}`} />
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                  Business Health
-                </p>
-                <p className={`text-[22px] font-black ${healthStyle.text}`}>
-                  {brief.businessHealth.overall}/100{" "}
-                  <span className="text-[13px] font-semibold capitalize">
-                    ({brief.businessHealth.status})
-                  </span>
-                </p>
-              </div>
-            </div>
+      {/* THREE SUMMARIES — one panel with dividers rather than three floating cards. */}
+      <div className="grid grid-cols-1 divide-y divide-gray-200 overflow-hidden border border-gray-200 bg-white md:grid-cols-3 md:divide-x md:divide-y-0">
+        {SUMMARY_FIELDS.map(({ key, label }) => (
+          <div key={key} className="px-3 py-2">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">{label}</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-gray-700">{brief[key]}</p>
           </div>
+        ))}
+      </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                Budget Performance
-              </p>
-              <p className="mt-1 text-[12px] text-gray-700">
-                {brief.budgetPerformance}
-              </p>
-            </div>
-            <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                Forecast Summary
-              </p>
-              <p className="mt-1 text-[12px] text-gray-700">
-                {brief.forecastSummary}
-              </p>
-            </div>
-            <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                Investment Updates
-              </p>
-              <p className="mt-1 text-[12px] text-gray-700">
-                {brief.investmentUpdates}
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <h4 className="mb-2 flex items-center gap-1.5 text-[13px] font-bold text-gray-900">
-              <ClipboardDocumentCheckIcon className="h-4 w-4 text-[#b10000]" /> Immediate
-              Priorities
-            </h4>
-            <ul className="space-y-1.5">
-              {brief.immediatePriorities.map((p: string, i: number) => (
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+        {/* PRIORITIES — ranked, because "immediate" implies an order. */}
+        <Panel
+          title="Immediate Priorities"
+          icon={ClipboardDocumentCheckIcon}
+          iconClass="text-[#b10000]"
+          trailing={priorities.length > 0 ? <Tally>{priorities.length}</Tally> : undefined}
+        >
+          {priorities.length === 0 ? (
+            <EmptyState title="Nothing flagged for immediate action." />
+          ) : (
+            <ol className="divide-y divide-gray-100">
+              {priorities.map((p: string, i: number) => (
                 <li
                   key={i}
-                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-medium text-gray-700 shadow-sm"
+                  className="flex gap-2 px-3 py-2 text-[11px] leading-relaxed text-gray-700 transition-colors hover:bg-gray-50/70"
                 >
+                  <span className="shrink-0 font-bold tabular-nums text-[#b10000]">{i + 1}.</span>
                   {p}
                 </li>
               ))}
-            </ul>
-          </div>
+            </ol>
+          )}
+        </Panel>
 
-          {brief.branchRankings.length > 0 && (
-            <div>
-              <h4 className="mb-2 text-[13px] font-bold text-gray-900">
-                Branch Rankings
-              </h4>
-              <div className="overflow-x-auto rounded-xl border border-gray-200">
-                <MobileTableCards>
-                <table className="w-full text-[12px]">
-                  <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                    <tr>
-                      <th className="px-4 py-2 text-left">Branch</th>
-                      <th className="px-3 py-2 text-right">Health Score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {brief.branchRankings.map((b: any, i: number) => (
-                      <tr key={i} className="border-t border-gray-100">
-                        <td className="px-4 py-2 font-medium text-gray-700">
-                          {b.name}
-                        </td>
-                        <td className="px-3 py-2 text-right font-semibold text-gray-900">
-                          {b.healthScore}/100
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                </MobileTableCards>
-              </div>
+        {/* BRANCH RANKINGS — a track makes the spread between branches visible. */}
+        {rankings.length > 0 && (
+          <Panel title="Branch Rankings" icon={BuildingStorefrontIcon}>
+            <ul className="divide-y divide-gray-100">
+              {rankings.map((b: any, i: number) => (
+                <li
+                  key={i}
+                  className="flex items-center gap-2.5 px-3 py-2 transition-colors hover:bg-gray-50/70"
+                >
+                  <span className="w-4 shrink-0 text-[11px] font-bold tabular-nums text-gray-400">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-gray-800">
+                    {b.name}
+                  </span>
+                  <ScoreBar
+                    score={b.healthScore}
+                    tone={healthToneForScore(b.healthScore)}
+                    className="w-32 shrink-0"
+                  />
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+        <Panel
+          title="Biggest Wins"
+          icon={TrophyIcon}
+          iconClass="text-emerald-600"
+          trailing={wins.length > 0 ? <Tally>{wins.length}</Tally> : undefined}
+        >
+          {wins.length === 0 ? (
+            <EmptyState title="No standout wins this period." />
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {wins.map((w: any, i: number) => (
+                <InsightCard key={i} insight={w} defaultOpen />
+              ))}
             </div>
           )}
+        </Panel>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div>
-              <h4 className="mb-2 flex items-center gap-1.5 text-[13px] font-bold text-gray-900">
-                <TrophyIcon className="h-4 w-4 text-emerald-600" /> Biggest Wins
-              </h4>
-              {brief.biggestWins.length === 0 ? (
-                <p className="text-[12px] text-gray-400">
-                  No standout wins flagged this period.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {brief.biggestWins.map((w: any, i: number) => (
-                    <InsightCard key={i} insight={w} />
-                  ))}
-                </div>
-              )}
+        <Panel
+          title="Biggest Risks"
+          icon={ShieldExclamationIcon}
+          iconClass="text-red-600"
+          trailing={risks.length > 0 ? <Tally>{risks.length}</Tally> : undefined}
+        >
+          {risks.length === 0 ? (
+            <EmptyState title="No significant risks flagged." />
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {risks.map((r: any, i: number) => (
+                <InsightCard key={i} insight={r} defaultOpen />
+              ))}
             </div>
-            <div>
-              <h4 className="mb-2 flex items-center gap-1.5 text-[13px] font-bold text-gray-900">
-                <ShieldExclamationIcon className="h-4 w-4 text-red-600" /> Biggest Risks
-              </h4>
-              {brief.biggestRisks.length === 0 ? (
-                <p className="text-[12px] text-gray-400">
-                  No significant risks flagged this period.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {brief.biggestRisks.map((r: any, i: number) => (
-                    <InsightCard key={i} insight={r} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </>
-      )}
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }

@@ -29,6 +29,133 @@ import { confirmAction } from "@/utils/confirmAction";
  * it and three other tabs read that.
  */
 
+/**
+ * A figure someone actually entered, or null. `Number("")` is 0 and `Number(null)`
+ * is 0, so every "is this priced?" check in here has to rule the blanks out
+ * before it converts — the whole family of bugs below came from not doing that.
+ */
+function enteredNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * The unit price cell printed `₹{item.pricePerUnit || 0}`, so an ingredient
+ * nobody has priced yet read as "this is free" — and the same `||` turned a
+ * genuine ₹0 into the identical string, so the two could not be told apart.
+ * Absent renders a dash; a real 0 renders ₹0.
+ */
+export function formatUnitPrice(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return `₹${value}`;
+}
+
+export type VendorSelection = {
+  /** What the `<select>` should show as its value. */
+  value: string;
+  /** A vendor id is attached to this row. */
+  attached: boolean;
+  /** ...and that id is one of the branch's vendors. */
+  known: boolean;
+  /** Text for the stand-in option when it is not. */
+  label: string;
+};
+
+/**
+ * The vendor `<select>` fell back to "" whenever the saved id was missing from
+ * the branch-scoped vendor list — which is exactly what happens after a branch
+ * switch. The row still carried the old id and saving preserved it, so the
+ * screen said "no vendor" while the draft said otherwise. The drift now gets an
+ * option of its own so the select shows what is actually attached.
+ */
+export function resolveVendorSelection(item: any, vendors: any[]): VendorSelection {
+  const savedId = item?.vendorId ?? item?.vendor?.[0]?.vendor?.id ?? "";
+  const value =
+    savedId === null || savedId === undefined ? "" : String(savedId);
+  if (!value) return { value: "", attached: false, known: true, label: "" };
+
+  // Option values are stringified by the DOM, so the comparison is too.
+  const known = (vendors ?? []).some((v: any) => String(v?.id) === value);
+  const name = item?.vendor?.[0]?.vendor?.name;
+  return {
+    value,
+    attached: true,
+    known,
+    label: known ? "" : `${name || `Vendor #${value}`} — not in this branch`,
+  };
+}
+
+/**
+ * Reorder At was write-only: editable on the one screen where stock is actually
+ * typed in, and compared against nothing. A row at or below its level is worth
+ * a mark here more than anywhere else in the app.
+ *
+ * Both sides have to be entered figures — a blank quantity is not "0 in stock",
+ * and a blank reorder level is not "reorder at 0".
+ */
+export function isBelowReorderLevel(item: any): boolean {
+  const qty = enteredNumber(item?.quantity);
+  const level = enteredNumber(item?.reorderLevel);
+  if (qty === null || level === null) return false;
+  return qty <= level;
+}
+
+/**
+ * Whether a category's ingredients came from the AI generator.
+ *
+ * The header badge claimed "AI Generated" unconditionally, over inventories
+ * typed in entirely by hand. Making it conditional on `manualCategories` fixed
+ * the contradiction with the per-category badges but not the claim: that set is
+ * session state, so everything reverted to "AI Generated" on the next reload.
+ *
+ * `isAiGenerated` is a real column on Ingredient and has always been on the
+ * wire — it was never read, and `saveIngredients` stamped every row it created
+ * as AI-generated regardless of who typed it, so it could not have been trusted
+ * anyway. Both are fixed; this reads the server's answer, and falls back to the
+ * session set only for rows that have not been saved yet and so have no answer.
+ *
+ * A category nobody has saved makes no claim in either direction.
+ */
+export function isGeneratedCategory(
+  rows: unknown,
+  category: string,
+  manualCategories: Set<string>,
+): boolean {
+  if (manualCategories.has(category)) return false;
+  const saved = (Array.isArray(rows) ? rows : []).filter(
+    (r: any) => r?.id != null,
+  );
+  if (!saved.length) return false;
+  return saved.some((r: any) => r.isAiGenerated !== false);
+}
+
+/**
+ * Rows were keyed by array index while removal filters by index, so deleting a
+ * mid-list row made React reuse the inputs one row up — focus, selection and a
+ * half-finished IME composition all landed on the wrong ingredient. Rows loaded
+ * from the server have an id to key on; rows created here get this instead.
+ * It is stripped back out before saving so the payload is unchanged.
+ */
+let nextRowKey = 0;
+const ROW_KEY = "__rowKey";
+const stampRowKey = (row: any) => ({ ...row, [ROW_KEY]: `row-${++nextRowKey}` });
+
+/** The draft as the API expects it — without the client-only row keys. */
+function forPayload(draft: any) {
+  return Object.fromEntries(
+    Object.entries(draft || {}).map(([category, rows]: [string, any]) => [
+      category,
+      (Array.isArray(rows) ? rows : []).map((row: any) => {
+        const { [ROW_KEY]: _key, ...rest } = row ?? {};
+        return rest;
+      }),
+    ]),
+  );
+}
+
 export function useIngredientEditor(setLoading: (on: boolean) => void) {
   const { user } = useAppSelector((s) => s.auth);
   const dispatch = useAppDispatch();
@@ -78,13 +205,15 @@ export function useIngredientEditor(setLoading: (on: boolean) => void) {
       const formatted = Object.fromEntries(
         Object.entries(suggested).map(([category, items]) => [
           category,
-          (items as string[]).map((item) => ({
-            name: item,
-            quantity: "",
-            unit: "Kg",
-            purchasePrice: "",
-            pricePerUnit: "",
-          })),
+          (items as string[]).map((item) =>
+            stampRowKey({
+              name: item,
+              quantity: "",
+              unit: "Kg",
+              purchasePrice: "",
+              pricePerUnit: "",
+            }),
+          ),
         ]),
       );
       setIngredients(formatted);
@@ -107,7 +236,9 @@ export function useIngredientEditor(setLoading: (on: boolean) => void) {
       await saveIngredients({
         restaurantId: user.restaurantId,
         branchId: selectedBranch.id,
-        ingredients,
+        // Client-only row keys are dropped here, so what goes over the wire is
+        // exactly the draft the server already knows how to read.
+        ingredients: forPayload(ingredients),
       }).unwrap();
       notifySuccess("Ingredients saved successfully");
     } catch {
@@ -160,14 +291,28 @@ export function useIngredientEditor(setLoading: (on: boolean) => void) {
       // would discard any other rows being edited — see the note on this
       // mutation's invalidatesTags.
       setIngredients((prev: any) => {
-        const updated = { ...prev };
-        if (updated[category]?.[index]) {
-          updated[category][index] = {
-            ...updated[category][index],
-            pricePerUnit: Number(newPrice),
-          };
-        }
-        return updated;
+        const rows = prev?.[category];
+        if (!Array.isArray(rows) || !rows[index]) return prev;
+        // A new array, not `rows[index] = …`: the array came out of the
+        // previous state and writing into it is the same in-place edit that
+        // throws on frozen data — see handleFieldChange.
+        // Two-decimal string, matching what handleFieldChange derives. This
+        // wrote a raw Number while the other writer wrote `.toFixed(2)`, so
+        // the same field reached the save payload as a number from one path
+        // and a string from the other, and the cell rendered 66.66666666666667
+        // next to 66.67 depending on which had touched it last.
+        const settled = Number(newPrice);
+        return {
+          ...prev,
+          [category]: rows.map((r: any, i: number) =>
+            i === index
+              ? {
+                  ...r,
+                  pricePerUnit: Number.isFinite(settled) ? settled.toFixed(2) : "",
+                }
+              : r,
+          ),
+        };
       });
       openPriceHistory(category, index, {
         id: ingredientId,
@@ -224,14 +369,21 @@ export function useIngredientEditor(setLoading: (on: boolean) => void) {
     setIngredients((prev: any) => ({
       ...prev,
       [category]: [
-        {
+        stampRowKey({
           name: "",
           quantity: "",
           unit: "Kg",
           purchasePrice: "",
           pricePerUnit: "",
-        },
-        ...prev[category],
+          // Typed by hand, so it is not AI-generated, and this now travels to
+          // the server rather than being remembered only for this session.
+          // saveIngredients used to hardcode isAiGenerated: true for every row
+          // it created — the same endpoint the AI generator posts to — so a
+          // hand-entered ingredient came back claiming to be AI-generated and
+          // the badge reverted to a lie on the next reload.
+          isAiGenerated: false,
+        }),
+        ...(prev[category] ?? []),
       ],
     }));
   };
@@ -243,15 +395,35 @@ export function useIngredientEditor(setLoading: (on: boolean) => void) {
     value: any,
   ) => {
     setIngredients((prev: any) => {
-      const updated = { ...prev };
-      updated[category][index][field] = value;
-      const item = updated[category][index];
-      const qty = Number(item.quantity);
-      const price = Number(item.purchasePrice);
-      if (qty > 0 && price > 0) {
-        item.pricePerUnit = (price / qty).toFixed(2);
+      const rows = prev?.[category];
+      if (!Array.isArray(rows) || !rows[index]) return prev;
+
+      // `updated[category][index][field] = value` on a shallow copy of `prev`
+      // wrote straight into the previous state's row object and its array —
+      // both are the same references. It only ever worked because the page
+      // seeds fresh row objects instead of handing RTK Query's cache in; the
+      // day that changes it throws on frozen data, which is how a blank page
+      // was shipped elsewhere in this app. Row, array and map are all replaced.
+      const next = { ...rows[index], [field]: value };
+
+      // The recompute used to be guarded on `qty > 0 && price > 0`, so clearing
+      // either input left the last derived figure on screen *and in the saved
+      // payload* — a price per unit that its own two numbers no longer produce,
+      // feeding every recipe cost downstream. Either input changing now settles
+      // the unit price, including by blanking it.
+      if (field === "quantity" || field === "purchasePrice") {
+        const qty = enteredNumber(next.quantity);
+        const price = enteredNumber(next.purchasePrice);
+        next.pricePerUnit =
+          qty !== null && qty > 0 && price !== null && price > 0
+            ? (price / qty).toFixed(2)
+            : "";
       }
-      return { ...updated };
+
+      return {
+        ...prev,
+        [category]: rows.map((r: any, i: number) => (i === index ? next : r)),
+      };
     });
   };
 
@@ -296,45 +468,56 @@ export function useIngredientEditor(setLoading: (on: boolean) => void) {
 
     saveAs(blob, "vendor-template.xlsx");
   };
-  const handleVendorUpload = async (e: any) => {
-    try {
-      const file = e.target.files[0];
+  const handleVendorUpload = (e: any) => {
+    // Held before the input is reset below — `e.target` is pooled and the
+    // handler continues asynchronously.
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
 
-      if (!file) return;
+    if (!file) return;
 
-      setUploadingVendor(true);
+    setUploadingVendor(true);
 
-      const reader = new FileReader();
+    const reader = new FileReader();
 
-      reader.onload = async (evt: any) => {
-        try {
-          const data = new Uint8Array(evt.target.result);
+    reader.onload = async (evt: any) => {
+      try {
+        const data = new Uint8Array(evt.target.result);
 
-          const workbook = await loadWorkbook(data);
+        const workbook = await loadWorkbook(data);
 
-          const worksheet = workbook.worksheets[0];
+        const worksheet = workbook.worksheets[0];
 
-          const jsonData: any = sheetToJson(worksheet);
+        const jsonData: any = sheetToJson(worksheet);
 
-          await uploadVendorData({
-            restaurantId: user.restaurantId,
-            branchId: selectedBranch?.id,
-            vendors: jsonData,
-          }).unwrap();
-          // The vendor list refreshes from the tag; no hand-written refetch.
-          notifySuccess(`Vendor upload successful (${jsonData.length} vendors)`);
-        } catch {
-          notify("Failed to process vendor file");
-        } finally {
-          setUploadingVendor(false);
-        }
-      };
+        await uploadVendorData({
+          restaurantId: user.restaurantId,
+          branchId: selectedBranch?.id,
+          vendors: jsonData,
+        }).unwrap();
+        // The vendor list refreshes from the tag; no hand-written refetch.
+        notifySuccess(`Vendor upload successful (${jsonData.length} vendors)`);
+      } catch {
+        notify("Couldn't read that sheet — check it's the vendor template");
+      } finally {
+        setUploadingVendor(false);
+      }
+    };
 
-      reader.readAsArrayBuffer(file);
-    } catch {
+    // Without this a file the browser itself can't read — gone from disk,
+    // permission denied — left the spinner saying "Uploading..." for good, with
+    // nothing on screen to say it had stopped.
+    reader.onerror = () => {
       setUploadingVendor(false);
-      notify("Vendor upload failed");
-    }
+      notify("Couldn't read that file");
+    };
+
+    reader.readAsArrayBuffer(file);
+
+    // Cleared so picking the SAME file again still fires a change event. After
+    // a failed upload the obvious next move is to retry with the same file,
+    // and that used to do nothing at all.
+    input.value = "";
   };
 
   // Was fetched in an effect with an empty dependency array, so switching

@@ -7,23 +7,29 @@ import {
   useGetHealthScoreQuery,
   useSaveExecutivePreferencesMutation,
 } from "@/store/api/executiveApi";
-import { ALL_KPI_LABELS, fmtCategoryValue, PERIOD_OPTIONS, STATUS_STYLES, WIDGET_KPIS } from "./executiveCategories";
-import { AlertIcon, TrendIcon } from "@/utils/kpiDisplay";
-import { ALERT_STYLES, trendStyle } from "@/utils/kpiStyles";
+import { ALL_KPI_LABELS, fmtCategoryValue, statusOf, WIDGET_KPIS } from "./executiveCategories";
+import { AlertRow, StatusLabel, TrendDelta } from "./executiveUi";
+import { EmptyState, Panel, ScoreBar, Skeleton, Tally } from "@/components/common/dashboardUi";
 import MobileTableCards from "@/components/common/MobileTableCards";
 import {
+  BellAlertIcon,
   Cog6ToothIcon,
-  EllipsisVerticalIcon,
   EyeIcon,
   EyeSlashIcon,
+  HeartIcon,
+  TableCellsIcon,
 } from "@heroicons/react/24/outline";
 
-export default function OverviewTab() {
+export default function OverviewTab({
+  scope,
+  period,
+}: {
+  scope: "branch" | "restaurant";
+  period: string;
+}) {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
 
-  const [scope, setScope] = useState<"branch" | "restaurant">("branch");
-  const [period, setPeriod] = useState("currentMonth");
   const [showCustomize, setShowCustomize] = useState(false);
   const [pinnedKpis, setPinnedKpis] = useState<string[]>(WIDGET_KPIS);
 
@@ -46,14 +52,12 @@ export default function OverviewTab() {
   const alerts: any[] = alertsQuery.data ?? [];
   const loading = overviewQuery.isFetching || healthQuery.isFetching || alertsQuery.isFetching;
 
-  // Applies the saved layout once it arrives. Both are local state after that,
-  // because the person edits them directly.
+  // Applies the saved layout once it arrives. Local state after that, because
+  // the person edits it directly. The period preference lives on the dashboard,
+  // which owns that control.
   useEffect(() => {
     if (preferences?.pinnedKpis) setPinnedKpis(preferences.pinnedKpis);
-    if (preferences?.defaultPeriod) setPeriod(preferences.defaultPeriod);
   }, [preferences]);
-
-
 
   /**
    * These saves are optimistic — the pin or reorder is applied on screen first
@@ -63,14 +67,9 @@ export default function OverviewTab() {
    *
    * `rollback` puts the UI back instead. An alert on every pin click would be
    * disproportionate for a layout preference; the pin visibly snapping back is
-   * the feedback, and the real reason goes to the console for diagnosis. The
-   * response is also checked now — this only awaited the request, so a 400 was
-   * as invisible as a thrown error.
+   * the feedback, and the real reason goes to the console for diagnosis.
    */
-  const savePreferences = async (
-    next: { pinnedKpis?: string[]; defaultPeriod?: string },
-    rollback?: () => void,
-  ) => {
+  const savePreferences = async (next: { pinnedKpis: string[] }, rollback: () => void) => {
     if (!user?.restaurantId) return;
     try {
       // `.unwrap()` is what makes a rejected save throw — without it the
@@ -78,13 +77,15 @@ export default function OverviewTab() {
       await savePreferencesMutation({ restaurantId, ...next }).unwrap();
     } catch (error) {
       console.error("[executive] could not save dashboard preferences:", error);
-      rollback?.();
+      rollback();
     }
   };
 
   const togglePin = (key: string) => {
     const previous = pinnedKpis;
-    const next = pinnedKpis.includes(key) ? pinnedKpis.filter((k) => k !== key) : [...pinnedKpis, key];
+    const next = pinnedKpis.includes(key)
+      ? pinnedKpis.filter((k) => k !== key)
+      : [...pinnedKpis, key];
     setPinnedKpis(next);
     savePreferences({ pinnedKpis: next }, () => setPinnedKpis(previous));
   };
@@ -99,188 +100,278 @@ export default function OverviewTab() {
     savePreferences({ pinnedKpis: next }, () => setPinnedKpis(previous));
   };
 
-  const handlePeriodChange = (value: string) => {
-    const previous = period;
-    setPeriod(value);
-    savePreferences({ defaultPeriod: value }, () => setPeriod(previous));
-  };
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        <Skeleton className="h-11 w-full " />
+        <Skeleton className="h-16 w-full " />
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-20 " />
+          ))}
+        </div>
+        <Skeleton className="h-64 w-full " />
+      </div>
+    );
+  }
 
-  const kpisByKey = overview ? Object.fromEntries(overview.kpis.map((k: any) => [k.key, k])) : {};
-  const healthStyle = health ? STATUS_STYLES[health.status] : STATUS_STYLES["no-data"];
+  if (!overview) {
+    return (
+      <Panel title="Overview">
+        <EmptyState title="No executive data for this scope and period yet." />
+      </Panel>
+    );
+  }
+
+  const kpisByKey = Object.fromEntries(overview.kpis.map((k: any) => [k.key, k]));
+  const healthStyle = health ? statusOf(health.status) : statusOf("no-data");
+  const unpinned = Object.keys(ALL_KPI_LABELS).filter((k) => !pinnedKpis.includes(k));
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-            <button type="button" onClick={() => setScope("branch")} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "branch" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
-              {selectedBranch?.name || "This Branch"}
+    <div className="space-y-2">
+      {/* HEALTH — one row, then the category breakdown as a divided strip. */}
+      {health && (
+        <Panel
+          title="Business Health"
+          icon={HeartIcon}
+          iconClass={healthStyle.text}
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowCustomize((v) => !v)}
+              className="inline-flex items-center gap-1 rounded border border-gray-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-gray-600 transition hover:bg-gray-50"
+            >
+              <Cog6ToothIcon className="h-3 w-3" />
+              {showCustomize ? "Done" : "Customize"}
             </button>
-            <button type="button" onClick={() => setScope("restaurant")} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "restaurant" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
-              Entire Restaurant
-            </button>
-          </div>
-          <select value={period} onChange={(e) => handlePeriodChange(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-            {PERIOD_OPTIONS.filter((p) => p.key !== "custom").map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-        </div>
-        <button type="button" onClick={() => setShowCustomize((v) => !v)} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-          <Cog6ToothIcon className="h-3.5 w-3.5" /> Customize
-        </button>
-      </div>
-
-      {/* CUSTOMIZE PANEL */}
-      {showCustomize && (
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-          <p className="mb-2 text-[11px] font-semibold text-gray-600">Pinned KPI cards — reorder, hide, or pin more from the full list below.</p>
-          <div className="space-y-1.5">
-            {pinnedKpis.map((key, i) => (
-              <div key={key} className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5">
-                <EllipsisVerticalIcon className="h-3.5 w-3.5 text-gray-300" />
-                <span className="flex-1 text-[12px] font-medium text-gray-700">{ALL_KPI_LABELS[key] || key}</span>
-                <button type="button" onClick={() => moveKpi(i, -1)} className="rounded px-1.5 py-0.5 text-[11px] text-gray-500 hover:bg-gray-100">↑</button>
-                <button type="button" onClick={() => moveKpi(i, 1)} className="rounded px-1.5 py-0.5 text-[11px] text-gray-500 hover:bg-gray-100">↓</button>
-                <button type="button" onClick={() => togglePin(key)} className="rounded px-1.5 py-0.5 text-red-500 hover:bg-red-50"><EyeSlashIcon className="h-3.5 w-3.5" /></button>
-              </div>
-            ))}
-          </div>
-          <p className="mb-1.5 mt-3 text-[10px] font-semibold uppercase text-gray-400">Add more</p>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.keys(ALL_KPI_LABELS).filter((k) => !pinnedKpis.includes(k)).map((k) => (
-              <button key={k} type="button" onClick={() => togglePin(k)} className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50">
-                <EyeIcon className="h-3 w-3" /> {ALL_KPI_LABELS[k]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {loading && <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">Loading…</div>}
-
-      {!loading && overview && (
-        <>
-          {/* BUSINESS HEALTH SCORE */}
-          {health && (
-            <div className={`rounded-2xl border ${healthStyle.border} ${healthStyle.bg} p-4 shadow-sm`}>
-              <div className="flex flex-col gap-4 md:flex-row md:items-center">
-                <div className="flex items-center gap-3">
-                  <div className={`flex h-16 w-16 items-center justify-center rounded-full border-4 ${healthStyle.border} bg-white`}>
-                    <span className={`text-[20px] font-black ${healthStyle.text}`}>{health.overall}</span>
-                  </div>
-                  <div>
-                    <p className="text-[13px] font-bold text-gray-900">Business Health Score</p>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${healthStyle.text}`}>{health.status}</span>
-                  </div>
-                </div>
-                <div className="grid flex-1 grid-cols-2 gap-2 md:grid-cols-5">
-                  {health.categories.map((c: any) => {
-                    const style = STATUS_STYLES[c.status] || STATUS_STYLES["no-data"];
-                    return (
-                      <div key={c.key} className="rounded-lg bg-white/70 p-2">
-                        <p className="truncate text-[9px] font-semibold uppercase text-gray-500">{c.label}</p>
-                        <p className={`text-[13px] font-bold ${style.text}`}>{c.clampedScore != null ? c.clampedScore.toFixed(0) : "—"}</p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              {health.suggestions?.length > 0 && (
-                <div className="mt-3 border-t border-white/60 pt-3">
-                  <p className="mb-1 text-[11px] font-bold text-gray-700">Improvement Suggestions</p>
-                  <ul className="list-inside list-disc space-y-0.5 text-[11px] text-gray-600">
-                    {health.suggestions.map((s: string, i: number) => <li key={i}>{s}</li>)}
-                  </ul>
-                </div>
-              )}
+          }
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-100 px-3 py-2">
+            <div className="flex items-baseline gap-2">
+              <span className={`text-[20px] font-bold leading-none tabular-nums ${healthStyle.text}`}>
+                {health.overall}
+              </span>
+              <span className="text-[11px] text-gray-400">/100</span>
+              <StatusLabel status={health.status} />
             </div>
-          )}
+            <ScoreBar
+              score={health.overall}
+              tone={healthStyle.tone}
+              showValue={false}
+              className="min-w-[140px] max-w-[280px] flex-1"
+            />
+          </div>
 
-          {/* ALERT CENTER */}
-          {alerts.length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-[13px] font-bold text-gray-900">Executive Alert Center</h4>
-              {alerts.map((a, i) => {
-                const style = ALERT_STYLES[a.severity] || ALERT_STYLES.info;
-                return (
-                  <div key={i} className={`rounded-xl border ${style.border} ${style.bg} px-3 py-2 text-[12px] ${style.text}`}>
-                    <div className="flex items-start gap-2">
-                      <AlertIcon severity={a.severity} />
-                      <div className="flex-1">
-                        <p className="font-semibold">{a.message}</p>
-                        <p className="mt-0.5 text-[11px] opacity-80">{a.impact}</p>
-                        <p className="mt-0.5 text-[11px] font-medium">→ {a.recommendedAction}</p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* PINNED KPI CARDS */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {pinnedKpis.map((key) => {
-              const row = kpisByKey[key];
-              if (!row) return null;
-              const style = STATUS_STYLES[row.status] || STATUS_STYLES["no-data"];
+          <div className="grid grid-cols-2 divide-x divide-y divide-gray-100 sm:grid-cols-3 lg:grid-cols-5 lg:divide-y-0">
+            {health.categories.map((c: any) => {
+              const style = statusOf(c.status);
               return (
-                <div key={key} className={`rounded-2xl border ${style.border} ${style.bg} p-3.5 shadow-sm`}>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{row.label}</p>
-                  <p className="mt-2 text-[20px] font-extrabold tracking-tight text-gray-900">{fmtCategoryValue(row.current, row.unit)}</p>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className={`flex items-center gap-1 text-[11px] font-semibold ${trendStyle(row.trendDirection, row.higherIsBetter)}`}>
-                      <TrendIcon direction={row.trendDirection} />
-                      {row.variancePercentage != null ? `${row.variancePercentage > 0 ? "+" : ""}${row.variancePercentage.toFixed(1)}%` : "—"}
-                    </span>
-                    <span className="text-[10px] font-semibold text-gray-400">
-                      {row.achievementPercentage != null ? `${row.achievementPercentage.toFixed(0)}% of target` : "No target set"}
-                    </span>
-                  </div>
+                <div key={c.key} className="px-3 py-2">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                    {c.label}
+                  </p>
+                  <p className={`mt-0.5 text-[15px] font-bold tabular-nums ${style.text}`}>
+                    {c.clampedScore != null ? c.clampedScore.toFixed(0) : "—"}
+                  </p>
                 </div>
               );
             })}
           </div>
 
-          {/* FULL KPI TABLE */}
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+          {health.suggestions?.length > 0 && (
+            <ul className="divide-y divide-gray-100 border-t border-gray-100">
+              {health.suggestions.map((s: string, i: number) => (
+                <li key={i} className="px-3 py-1.5 text-[11px] leading-relaxed text-gray-600">
+                  {s}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
+
+      {/* CUSTOMIZE */}
+      {showCustomize && (
+        <Panel title="Pinned KPI cards" icon={Cog6ToothIcon}>
+          <ul className="divide-y divide-gray-100">
+            {pinnedKpis.map((key, i) => (
+              <li key={key} className="flex items-center gap-2 px-3 py-1.5">
+                <span className="flex-1 truncate text-[11px] font-medium text-gray-700">
+                  {ALL_KPI_LABELS[key] || key}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => moveKpi(i, -1)}
+                  aria-label={`Move ${ALL_KPI_LABELS[key] || key} up`}
+                  className="rounded px-1.5 text-[11px] text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveKpi(i, 1)}
+                  aria-label={`Move ${ALL_KPI_LABELS[key] || key} down`}
+                  className="rounded px-1.5 text-[11px] text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => togglePin(key)}
+                  aria-label={`Hide ${ALL_KPI_LABELS[key] || key}`}
+                  className="rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                >
+                  <EyeSlashIcon className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {unpinned.length > 0 && (
+            <div className="flex flex-wrap gap-1 border-t border-gray-100 px-3 py-2">
+              <span className="mr-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                Add
+              </span>
+              {unpinned.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => togglePin(k)}
+                  className="inline-flex items-center gap-1 rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 transition hover:bg-gray-50"
+                >
+                  <EyeIcon className="h-3 w-3" /> {ALL_KPI_LABELS[k]}
+                </button>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
+
+      {/* ALERTS */}
+      {alerts.length > 0 && (
+        <Panel
+          title="Alert Center"
+          icon={BellAlertIcon}
+          iconClass="text-[#b10000]"
+          trailing={<Tally>{alerts.length}</Tally>}
+        >
+          <div className="divide-y divide-gray-100">
+            {alerts.map((a, i) => (
+              <AlertRow key={i} alert={a} />
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      {/* PINNED KPI CARDS */}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        {pinnedKpis.map((key) => {
+          const row = kpisByKey[key];
+          if (!row) return null;
+          const style = statusOf(row.status);
+          return (
+            <div key={key} className="border border-gray-200 bg-white px-2.5 py-2">
+              <div className="flex items-start justify-between gap-1">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                  {row.label}
+                </p>
+                <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`} />
+              </div>
+
+              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
+                {fmtCategoryValue(row.current, row.unit)}
+              </p>
+
+              <div className="mt-1 flex items-center justify-between gap-1">
+                <TrendDelta
+                  direction={row.trendDirection}
+                  higherIsBetter={row.higherIsBetter}
+                  variancePercentage={row.variancePercentage}
+                />
+                <span className="text-[10px] tabular-nums text-gray-400">
+                  {row.achievementPercentage != null
+                    ? `${row.achievementPercentage.toFixed(0)}%`
+                    : "—"}
+                </span>
+              </div>
+
+              {row.achievementPercentage != null && (
+                <ScoreBar
+                  score={row.achievementPercentage}
+                  tone={style.tone}
+                  showValue={false}
+                  className="mt-1.5"
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* FULL KPI TABLE */}
+      <Panel
+        title="All KPIs"
+        icon={TableCellsIcon}
+        trailing={<Tally>{overview.kpis.length}</Tally>}
+      >
+        {overview.kpis.length === 0 ? (
+          <EmptyState title="No KPIs computed for this scope." />
+        ) : (
+          <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="w-full text-[12px]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">KPI</th>
-                  <th className="px-3 py-2 text-right">Current</th>
-                  <th className="px-3 py-2 text-right">Target</th>
-                  <th className="px-3 py-2 text-right">Previous Period</th>
-                  <th className="px-3 py-2 text-right">Achievement %</th>
-                  <th className="px-3 py-2 text-center">Trend</th>
-                  <th className="px-3 py-2 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {overview.kpis.map((row: any) => {
-                  const style = STATUS_STYLES[row.status] || STATUS_STYLES["no-data"];
-                  return (
-                    <tr key={row.key} className="border-t border-gray-100">
-                      <td className="px-4 py-2 font-medium text-gray-700">{row.label}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-gray-900">{fmtCategoryValue(row.current, row.unit)}</td>
-                      <td className="px-3 py-2 text-right text-gray-600">{row.target != null ? fmtCategoryValue(row.target, row.unit) : "—"}</td>
-                      <td className="px-3 py-2 text-right text-gray-600">{row.previousPeriod != null ? fmtCategoryValue(row.previousPeriod, row.unit) : "—"}</td>
-                      <td className="px-3 py-2 text-right text-gray-600">{row.achievementPercentage != null ? `${row.achievementPercentage.toFixed(0)}%` : "—"}</td>
-                      <td className="px-3 py-2 text-center">
-                        <span className={`inline-flex ${trendStyle(row.trendDirection, row.higherIsBetter)}`}><TrendIcon direction={row.trendDirection} /></span>
+              <table className="w-full text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">KPI</th>
+                    <th className="px-3 py-1.5 text-right">Current</th>
+                    <th className="px-3 py-1.5 text-right">Target</th>
+                    <th className="px-3 py-1.5 text-right">Previous</th>
+                    <th className="px-3 py-1.5 text-right">Achievement</th>
+                    <th className="px-3 py-1.5 text-right">Trend</th>
+                    <th className="px-3 py-1.5 text-left">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.kpis.map((row: any) => (
+                    <tr
+                      key={row.key}
+                      className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                    >
+                      <td className="px-3 py-1.5 font-semibold text-gray-800">{row.label}</td>
+                      <td className="px-3 py-1.5 text-right font-bold tabular-nums text-gray-900">
+                        {fmtCategoryValue(row.current, row.unit)}
                       </td>
-                      <td className="px-3 py-2 text-center">
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${style.bg} ${style.text}`}>{row.status}</span>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                        {row.target != null ? fmtCategoryValue(row.target, row.unit) : "—"}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                        {row.previousPeriod != null
+                          ? fmtCategoryValue(row.previousPeriod, row.unit)
+                          : "—"}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                        {row.achievementPercentage != null
+                          ? `${row.achievementPercentage.toFixed(0)}%`
+                          : "—"}
+                      </td>
+                      <td className="px-3 py-1.5 text-right">
+                        <TrendDelta
+                          direction={row.trendDirection}
+                          higherIsBetter={row.higherIsBetter}
+                          variancePercentage={row.variancePercentage}
+                        />
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <StatusLabel status={row.status} />
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
-        </>
-      )}
+        )}
+      </Panel>
     </div>
   );
 }

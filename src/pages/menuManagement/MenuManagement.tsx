@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useTabFromQuery } from "@/hooks/useTabFromQuery";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTabParam } from "@/hooks/useTabParam";
 import { useGetMenuCategoriesQuery } from "@/store/api/menuApi";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { useAddOns } from "./useAddOns";
@@ -127,6 +127,8 @@ import {
 } from "recharts";
 import MobileTableCards from "@/components/common/MobileTableCards";
 import MenuEngineeringMatrixTab from "./tabs/MenuEngineeringMatrixTab";
+import TabStrip from "@/components/common/TabStrip";
+import { Dialog as HeadlessDialog, DialogTitle } from "@headlessui/react";
 import { notify } from "@/utils/notify";
 
 
@@ -184,21 +186,32 @@ const tabs = [
     id: "operations",
     name: "Operations",
     icon: ClipboardDocumentCheckIcon,
-    description: "SOP checklists for prep, portioning and hygiene",
+    // Not "checklists": nothing on that tab is checkable. The steps are
+    // read-only text with no completion state and nowhere to persist one, so
+    // the word promised a feature that does not exist.
+    description: "Standard operating procedures for prep, portioning and hygiene",
   },
 ];
 
 const TAB_IDS = tabs.map((t) => t.id);
 
+// TabStrip's {id, label, icon} form: the id stays the value in the `?tab=`
+// param, so existing links keep working while the strip shows the name.
+const TAB_STRIP = tabs.map((t) => ({ id: t.id, label: t.name, icon: t.icon }));
+
 export default function MenuManagement() {
-  const [activeTab, setActiveTab] = useState("menu");
-  // The Getting Started guide links straight to Ingredients and Item Mapping.
-  useTabFromQuery(TAB_IDS, setActiveTab);
+  const [activeTab, setActiveTab] = useTabParam(TAB_IDS, "menu");
+  // The per-tab description used to be printed on all eight tab cards at once.
+  // Only the active one tells you anything, so it moves to the subtitle.
+  const activeTabMeta = tabs.find((t) => t.id === activeTab);
 
   const [menuItems, setMenuItems] = useState<any[]>([]);
   const [restocks, setRestocks] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [restockHistory, setRestockHistory] = useState<any[]>([]);
+  // Week-keyed sheets ({ week1: [...], week2: [...] }), not a list — it was
+  // typed `any[]` and only ever assigned from an `any`, so the mismatch never
+  // surfaced.
+  const [restockHistory, setRestockHistory] = useState<Record<string, any[]>>({});
   const [attachModal, setAttachModal] = useState<{
     open: boolean;
     item: any | null;
@@ -222,6 +235,11 @@ export default function MenuManagement() {
     { skip: !selectedBranch?.id },
   );
   const [selectedWeek, setSelectedWeek] = useState("week1");
+  // Which month's sheets the Restock tab is showing. `menuManagement.restocks`
+  // has always carried every month the branch has uploaded, but the tab pinned
+  // itself to `new Date()` and could never show any of them. null means "the
+  // current month", so the default follows the calendar over.
+  const [selectedRestockMonth, setSelectedRestockMonth] = useState<string | null>(null);
 
   // Menu categories come from their own endpoint. The menu-management
   // payload also carries a `categories` field, but that is the ingredient
@@ -281,7 +299,7 @@ export default function MenuManagement() {
   // The Item Mapping editor -- selection, mappings, recipe cost. The page
   // reads three of these for its AI alerts and its load effect, and hands the
   // whole object to the tab.
-  const mapping = useIngredientMapping(menuItems, setMenuItems);
+  const mapping = useIngredientMapping(menuItems, setMenuItems, allIngredients);
   const { mappedItems, ingredientMappings, setSelectedMenuItem } = mapping;
   const fetchMenuItemMappings = mapping.refresh;
 
@@ -751,46 +769,78 @@ export default function MenuManagement() {
     saveAs(blob, `${currentMonth}-${currentYear}-inventory-template.xlsx`);
   };
   const handleUploadRestockSheet = (e: any) => {
-    const file = e.target.files[0];
+    // Held before the input is reset below — `e.target` is pooled and the
+    // handler continues asynchronously.
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
 
     if (!file) return;
 
     const reader = new FileReader();
 
+    // `onload` was an async function with no try/catch, so anything
+    // loadWorkbook threw on — a corrupt file, an .xls the parser can't read —
+    // became an unhandled rejection: no message, no spinner, nothing on
+    // screen. The user was left looking at an unchanged page.
     reader.onload = async (evt: any) => {
-      const data = new Uint8Array(evt.target.result);
+      // The spinner belongs around the parse too. It used to start inside
+      // saveRestockHistory, i.e. only after the whole workbook had already
+      // been read client-side — which is the slow part.
+      setUploadingRestock(true);
+      try {
+        const data = new Uint8Array(evt.target.result);
 
-      const workbook = await loadWorkbook(data);
+        const workbook = await loadWorkbook(data);
 
-      const allWeeks: any = {};
+        const allWeeks: any = {};
 
-      workbook.worksheets.forEach((worksheet, index) => {
-        allWeeks[`week${index + 1}`] = sheetToJson(worksheet);
-      });
+        workbook.worksheets.forEach((worksheet, index) => {
+          allWeeks[`week${index + 1}`] = sheetToJson(worksheet);
+        });
 
-      setRestockHistory(allWeeks);
+        setRestockHistory(allWeeks);
 
-      await saveRestockHistory(allWeeks);
+        await saveRestockHistory(allWeeks);
+      } catch {
+        notify("Couldn't read that sheet — check it's the inventory template");
+      } finally {
+        setUploadingRestock(false);
+      }
+    };
+
+    reader.onerror = () => {
+      setUploadingRestock(false);
+      notify("Couldn't read that file");
     };
 
     reader.readAsArrayBuffer(file);
+
+    // Cleared so picking the SAME file again still fires a change event. After
+    // a failed upload the obvious next move is to retry with the same file,
+    // and that used to do nothing at all.
+    input.value = "";
   };
 
+  // Its only caller already owns the spinner and the catch, so this no longer
+  // sets `uploadingRestock` itself — it used to turn it on after the parse had
+  // finished, which is the part worth showing a spinner for.
   const saveRestockHistory = async (uploadedData?: any) => {
     try {
-      setUploadingRestock(true);
-
-      if (!selectedBranch?.id) {
+      // `user.restaurantId` below was unguarded while the branch beside it was
+      // checked, so a missing user threw a TypeError before the request and
+      // landed in the generic catch as "Failed to save restock history".
+      if (!user?.restaurantId || !selectedBranch?.id) {
         notify("Please select branch", "warning");
 
         return;
       }
 
+      // The month on screen, not whatever month it happens to be today. Now
+      // that past months can be browsed, uploading a sheet while looking at
+      // August would otherwise have silently overwritten September's.
       const currentDate = new Date();
-
-      const month = currentDate.getMonth() + 1;
-
-      const year = currentDate.getFullYear();
+      const month = activeRestockMonth?.month ?? currentDate.getMonth() + 1;
+      const year = activeRestockMonth?.year ?? currentDate.getFullYear();
 
       await saveRestockHistoryMutation({
         restaurantId: user.restaurantId,
@@ -801,10 +851,6 @@ export default function MenuManagement() {
       }).unwrap();
     } catch {
       notify("Failed to save restock history");
-    } finally {
-      // Was cleared only on success, so a failed upload left the spinner
-      // running and the button disabled until a reload.
-      setUploadingRestock(false);
     }
   };
 
@@ -865,7 +911,11 @@ export default function MenuManagement() {
         title: "Stock Mismatch",
         desc: `${item.ingredient} consumption exceeds stock`,
         color: "bg-[#b10000]",
-        text: "text-white",
+        // `text` is the class for the description, rendered on the panel's own
+        // white ground — it was "text-white", so the single most severe alert
+        // was the one alert nobody could read. It was written for a filled red
+        // card that no longer exists; the other five all use a -600 tone.
+        text: "text-danger-600",
       });
     }
   });
@@ -1008,18 +1058,61 @@ export default function MenuManagement() {
     setIngredients(groupedIngredients);
   }, [menuManagement, selectedBranch?.id]);
 
+  /**
+   * Every month the branch has uploaded a sheet for, newest first, plus the
+   * current month even when it has none yet — that is where an upload lands,
+   * so it has to be selectable.
+   */
+  const restockMonths: { key: string; month: number; year: number; label: string }[] =
+    useMemo(() => {
+      const now = new Date();
+      const seen = new Map<string, { month: number; year: number }>();
+      seen.set(`${now.getFullYear()}-${now.getMonth() + 1}`, {
+        month: now.getMonth() + 1,
+        year: now.getFullYear(),
+      });
+      for (const entry of menuManagement?.restocks || []) {
+        if (entry?.month && entry?.year) {
+          seen.set(`${entry.year}-${entry.month}`, { month: entry.month, year: entry.year });
+        }
+      }
+      return Array.from(seen.entries())
+        .map(([key, v]) => ({
+          key,
+          ...v,
+          label: new Date(v.year, v.month - 1, 1).toLocaleString("default", {
+            month: "short",
+            year: "numeric",
+          }),
+        }))
+        .sort((a, b) => (b.year - a.year) || (b.month - a.month));
+    }, [menuManagement]);
+
+  const activeRestockMonth =
+    restockMonths.find((m) => m.key === selectedRestockMonth) ?? restockMonths[0];
+
+  const activeRestockSheets: Record<string, any[]> =
+    (menuManagement?.restocks || []).find(
+      (item: any) =>
+        item.month === activeRestockMonth?.month && item.year === activeRestockMonth?.year,
+    )?.data || {};
+
+  /**
+   * Only the weeks this month's upload actually contains. The tab offered
+   * Week 1 through Week 5 unconditionally, so a month with three sheets showed
+   * five buttons and two of them landed on "No inventory data available" with
+   * no hint that the week simply does not exist.
+   */
+  const availableRestockWeeks = Object.keys(activeRestockSheets)
+    .filter((k) => /^week\d+$/.test(k) && (activeRestockSheets[k]?.length ?? 0) > 0)
+    .sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
+
   // Week-dependent only. No request: the sheets are already in the payload
   // above, and this reshapes the chosen week's rows for the Restock tab.
   useEffect(() => {
     if (!menuManagement) return;
 
-    const currentDate = new Date();
-    const currentMonth = currentDate.getMonth() + 1;
-    const currentYear = currentDate.getFullYear();
-    const currentMonthRestock = (menuManagement.restocks || []).find(
-      (item: any) => item.month === currentMonth && item.year === currentYear,
-    );
-    const selectedWeekData = currentMonthRestock?.data?.[selectedWeek] || [];
+    const selectedWeekData = activeRestockSheets[selectedWeek] || [];
     const formattedRestocks =
       selectedWeekData.map((item: any) => {
         // TOTAL PURCHASE QTY
@@ -1032,45 +1125,57 @@ export default function MenuManagement() {
           Number(item["Day 6 Qty"] || 0) +
           Number(item["Day 7 Qty"] || 0);
 
-        // AVG PRICE
-        const prices = [
-          Number(item["Day 1 Price"] || 0),
-          Number(item["Day 2 Price"] || 0),
-          Number(item["Day 3 Price"] || 0),
-          Number(item["Day 4 Price"] || 0),
-          Number(item["Day 5 Price"] || 0),
-          Number(item["Day 6 Price"] || 0),
-          Number(item["Day 7 Price"] || 0),
-        ].filter((p) => p > 0);
-        const avgPrice = prices.length
-          ? prices.reduce((a, b) => a + b, 0) / prices.length
-          : 0;
-
+        /**
+         * Every figure below maps to a column the uploaded sheet actually has.
+         *
+         * It used to claim more than that. `TotalWeeklyExpense` and
+         * `MonthlyRMExpense` were both `item["Expense"]` — the same number as
+         * `Week1Expense` — so the table printed one value under three
+         * different headers and two of them were always identical. There is no
+         * separate raw-material figure anywhere in this sheet to fill them
+         * with, so the invented fields are gone rather than faked.
+         *
+         * Dropped with them: OpeningStockPrice, Week1Price (and the per-day
+         * average that only fed it), Week1ClosingStock and MonthClosingValue —
+         * computed on every row of every upload and rendered nowhere.
+         *
+         * `WeekPurchaseAmount` is the sheet's own "Week Purchase" column,
+         * renamed from `TotalPurchaseAmount` because the table was labelling it
+         * "Monthly Purchase". This sheet covers one week; there was never a
+         * monthly figure in it.
+         */
         return {
           Category: item.Category,
           Ingredient: item.Ingredient,
           Unit: item.Unit,
           // OPENING
           OpeningStockQty: Number(item["Opening Qty"] || 0),
-          OpeningStockPrice: Number(item["Opening Price"] || 0),
           OpeningStockValue: Number(item["Opening Value"] || 0),
-          // WEEK 1
+          // THE SELECTED WEEK
           Week1PurchaseQty: totalPurchaseQty,
-          Week1Price: avgPrice,
           Week1Expense: Number(item["Expense"] || 0),
-          Week1ClosingStock: Number(item["Closing Qty"] || 0),
           Week1ClosingValue: Number(item["Closing Value"] || 0),
-          // MONTHLY
-          TotalPurchaseAmount: Number(item["Week Purchase"] || 0),
-          TotalWeeklyExpense: Number(item["Expense"] || 0),
-          MonthClosingValue: Number(item["Closing Value"] || 0),
-          MonthlyRMExpense: Number(item["Expense"] || 0),
+          WeekPurchaseAmount: Number(item["Week Purchase"] || 0),
         };
       }) || [];
 
     setRestocks(formattedRestocks);
-    setRestockHistory(currentMonthRestock?.data || {});
-  }, [menuManagement, selectedWeek]);
+    setRestockHistory(activeRestockSheets);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuManagement, selectedWeek, activeRestockMonth?.key]);
+
+  /**
+   * Keep the week selection inside the month being shown. Switching to a month
+   * with three sheets while Week 5 was selected used to leave the table empty
+   * with no explanation.
+   */
+  useEffect(() => {
+    if (!availableRestockWeeks.length) return;
+    if (!availableRestockWeeks.includes(selectedWeek)) {
+      setSelectedWeek(availableRestockWeeks[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRestockMonth?.key, availableRestockWeeks.join(",")]);
 
   // Bills are a query now; only the mapping load is still imperative, because
   // it also reseeds the Item Mapping selection.
@@ -1144,118 +1249,38 @@ export default function MenuManagement() {
 
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-red-50/30 rounded-md">
-      <div className="mx-auto space-y-6">
-        {/* ================= HERO ================= */}
-
-        <div className="relative overflow-hidden rounded-md border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <div className="absolute -right-10 -top-10 h-24 w-24 rounded-full bg-red-100/50 blur-3xl" />
-
-          <div className="relative z-10 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            {/* LEFT */}
-            <div className="flex items-center gap-3">
-              {/* ICON */}
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000] shadow-sm">
-                <CakeIcon className="h-4 w-4 text-white" />
-              </div>
-
-              {/* CONTENT */}
-              <div>
-                {/* TITLE */}
-                <h1 className="text-[22px] font-black leading-none tracking-tight text-gray-900">
-                  Menu Operations
-                </h1>
-
-                {/* SUBTITLE */}
-                <p className="mt-1 text-[12px] text-gray-500">
-                  Menu items, ingredients, stock & analytics
-                </p>
-              </div>
+    <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        {/* ================= HEADER + TABS ================= */}
+        <div className="border border-gray-200 bg-white">
+          <div className="flex items-center gap-2.5 px-3 py-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#b10000]">
+              <CakeIcon className="h-4 w-4 text-white" />
             </div>
-
-            {/* RIGHT STATUS CHIPS */}
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1.5">
-                <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-blue-400">
-                  Inventory
-                </p>
-
-                <p className="text-[13px] font-black text-blue-700">Synced</p>
-              </div>
-
-              <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-1.5">
-                <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-400">
-                  Stock
-                </p>
-
-                <p className="text-[13px] font-black text-emerald-700">Live</p>
-              </div>
-
-              <div className="rounded-lg border border-orange-100 bg-orange-50 px-2.5 py-1.5">
-                <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-orange-400">
-                  Analytics
-                </p>
-
-                <p className="text-[13px] font-black text-orange-700">
-                  Enabled
-                </p>
-              </div>
+            <div className="min-w-0">
+              <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
+                Menu Operations
+              </h1>
+              <p className="truncate text-[11px] leading-tight text-gray-500">
+                {activeTabMeta?.description}
+              </p>
             </div>
+          </div>
+
+          {/* Eight tabs as a strip, not a 2×5 grid of 66px cards. Picking a tab
+              was costing more of the first screen than the tab's own content
+              got, and seven of the eight descriptions were never relevant. */}
+          <div className="border-t border-gray-200 bg-gray-50/60 px-3 py-1.5">
+            <TabStrip tabs={TAB_STRIP} value={activeTab} onChange={setActiveTab} />
           </div>
         </div>
 
-        {/* ================= TABS ================= */}
-
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-
-            const active = activeTab === tab.id;
-
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`group relative overflow-hidden rounded-md border px-4 py-3 text-left transition-all duration-200 ${
-                  active
-                    ? "border-[#b10000] bg-red-50 shadow-sm"
-                    : "border-gray-200 bg-white hover:border-red-100 hover:bg-red-50"
-                }`}
-              >
-                {active && (
-                  <div className="absolute -right-8 -top-8 h-20 w-20 rounded-full bg-red-100 blur-3xl" />
-                )}
-                <div className="relative z-10 flex items-center gap-3">
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${active ? "bg-[#b10000] text-white" : "bg-gray-100 text-gray-500"}`}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`truncate text-[14px] font-bold ${active ? "text-[#b10000]" : "text-gray-900"}`}
-                    >
-                      {tab.name}
-                    </p>
-                    <p className="truncate text-[11px] text-gray-500">
-                      {tab.description}
-                    </p>
-                  </div>
-                  {active && (
-                    <div className="h-2 w-2 rounded-full bg-[#b10000]" />
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
         {/* ================= CONTENT ================= */}
-        {/* No backdrop-blur here: a backdrop filter makes this card the containing
-            block for position:fixed descendants, so every tab's fixed-overlay
-            modal was centred on this (very tall) card instead of the viewport,
-            and had to be scrolled to. */}
-        <div className="rounded-md border border-gray-200 bg-white p-8 shadow-sm">
+        {/* No backdrop-blur here: a backdrop filter makes this element the
+            containing block for position:fixed descendants, so every tab's
+            fixed-overlay modal was centred on this (very tall) card instead of
+            the viewport, and had to be scrolled to. */}
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {/* MENU */}
           {activeTab === "menu" && (
             <MenuTab editor={menuEditor} categories={menuCategories} openAttachModal={openAttachModal} />
@@ -1267,7 +1292,19 @@ export default function MenuManagement() {
           )}
           {/* RESTOCK */}
           {activeTab === "restock" && (
-            <RestockTab analytics={analytics} restocks={restocks} selectedWeek={selectedWeek} setSelectedWeek={setSelectedWeek} uploadingRestock={uploadingRestock} downloadInventoryTemplate={downloadInventoryTemplate} handleUploadRestockSheet={handleUploadRestockSheet} />
+            <RestockTab
+              analytics={analytics}
+              restocks={restocks}
+              selectedWeek={selectedWeek}
+              setSelectedWeek={setSelectedWeek}
+              availableWeeks={availableRestockWeeks}
+              months={restockMonths}
+              selectedMonthKey={activeRestockMonth?.key ?? ""}
+              setSelectedMonthKey={setSelectedRestockMonth}
+              uploadingRestock={uploadingRestock}
+              downloadInventoryTemplate={downloadInventoryTemplate}
+              handleUploadRestockSheet={handleUploadRestockSheet}
+            />
           )}
           {/* ITEM MAPPING */}
           {activeTab === "mapping" && (
@@ -1292,31 +1329,36 @@ export default function MenuManagement() {
           )}
 
           {/* ================= ATTACH ADD-ON GROUPS TO ITEM ================= */}
-          {attachModal.open && attachModal.item && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-              onClick={() =>
-                setAttachModal({
-                  open: false,
-                  item: null,
-                  attachedIds: new Set(),
-                })
-              }
-            >
-              <div
-                className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl max-h-[90vh] overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-[16px] font-bold text-gray-900">
-                      Add-Ons for {attachModal.item.name}
-                    </h3>
-                    <p className="mt-0.5 text-[11px] text-gray-500">
+          {/* Headless UI's Dialog, matching MenuTab's and OperationsTab's
+              modals: this was a bare pair of divs with no role, no aria-modal,
+              nothing naming it, no Escape, and focus free to tab out to the
+              page behind it.
+
+              No <DialogPanel>, deliberately — without one Headless UI treats
+              the backdrop as inside the dialog, so a click there no longer
+              closes it. Each checkbox here writes immediately, but the
+              backdrop was still the easiest way to lose track of what had been
+              toggled; closing is now Cancel, the close button, or Escape. */}
+          <HeadlessDialog
+            open={attachModal.open && !!attachModal.item}
+            onClose={() =>
+              setAttachModal({ open: false, item: null, attachedIds: new Set() })
+            }
+            className="relative z-50"
+          >
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+              <div className="w-full max-w-sm border border-gray-200 bg-white p-3 shadow-xl max-h-[90vh] overflow-y-auto">
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <DialogTitle className="text-[13px] font-bold text-gray-900">
+                      Add-Ons for {attachModal.item?.name}
+                    </DialogTitle>
+                    <p className="text-[11px] text-gray-500">
                       Choose which groups apply to this dish
                     </p>
                   </div>
                   <button
+                    type="button"
                     onClick={() =>
                       setAttachModal({
                         open: false,
@@ -1324,9 +1366,10 @@ export default function MenuManagement() {
                         attachedIds: new Set(),
                       })
                     }
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50"
+                    aria-label="Close"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center border border-gray-200 text-gray-500 hover:bg-gray-50"
                   >
-                    <XMarkIcon className="h-4 w-4" />
+                    <XMarkIcon className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
@@ -1335,20 +1378,18 @@ export default function MenuManagement() {
                     No add-on groups yet — create one in the Add-Ons tab first.
                   </p>
                 ) : (
-                  <div className="max-h-80 space-y-1.5 overflow-y-auto">
+                  <div className="max-h-80 divide-y divide-gray-100 overflow-y-auto border border-gray-200">
                     {addOnGroups.map((group: any) => {
                       const checked = attachModal.attachedIds.has(group.id);
                       return (
                         <label
                           key={group.id}
-                          className={`flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2.5 transition ${
-                            checked
-                              ? "border-violet-300 bg-violet-50"
-                              : "border-gray-200 bg-white hover:bg-gray-50"
+                          className={`flex cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 transition ${
+                            checked ? "bg-gray-50" : "bg-white hover:bg-gray-50"
                           }`}
                         >
-                          <div>
-                            <p className="text-[13px] font-semibold text-gray-900">
+                          <div className="min-w-0">
+                            <p className="truncate text-[12px] font-semibold text-gray-900">
                               {group.name}
                             </p>
                             <p className="text-[10px] text-gray-400">
@@ -1369,7 +1410,7 @@ export default function MenuManagement() {
                 )}
               </div>
             </div>
-          )}
+          </HeadlessDialog>
         </div>
       </div>
     </main>

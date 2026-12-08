@@ -1,5 +1,5 @@
 import { Pagination, usePagination } from "@/design";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useAppSelector } from "@/store";
 import {
   useGetCustomersByBranchQuery,
@@ -8,11 +8,12 @@ import {
 import { useGetDashboardOverviewQuery } from "@/store/api/dashboardApi";
 import { useGetInsightsSetupQuery } from "@/store/api/insightsApi";
 import {
-  ArrowPathRoundedSquareIcon,
+  ArrowTrendingDownIcon,
   CalendarDaysIcon,
   ChartBarIcon,
   ChatBubbleLeftRightIcon,
   CurrencyRupeeIcon,
+  ExclamationTriangleIcon,
   EyeIcon,
   MagnifyingGlassIcon,
   UsersIcon,
@@ -21,58 +22,144 @@ import SendWhatsAppDialog from "@/components/common/SendWhatsAppDialog";
 import ResponsiveTable, {
   type ResponsiveColumn,
 } from "@/components/common/ResponsiveTable";
-import { getCustomerSegment } from "@/utils/customerSegments";
+import TabStrip from "@/components/common/TabStrip";
+import {
+  EmptyState,
+  Panel,
+  Skeleton,
+  SkeletonRows,
+  Tally,
+} from "@/components/common/dashboardUi";
+import {
+  getCustomerSegment,
+  SEGMENT_LABELS,
+  SEGMENT_STYLES,
+} from "@/utils/customerSegments";
+import { todayISO } from "@/utils/dates";
 
-const AVATAR_GRADIENTS = [
-  "from-red-500 to-pink-500",
-  "from-blue-500 to-indigo-500",
-  "from-emerald-500 to-teal-500",
-  "from-orange-500 to-amber-500",
-  "from-violet-500 to-purple-500",
-];
+const DAY_MS = 1000 * 60 * 60 * 24;
 
-const avatarGradient = (name?: string) =>
-  AVATAR_GRADIENTS[(name?.charCodeAt(0) || 0) % AVATAR_GRADIENTS.length];
+/**
+ * The em dash every uncomputable figure renders as.
+ *
+ * The distinction this page turns on: "0" is a measurement and "—" is the
+ * absence of one. A churn rate of 0%, a CAC of ₹0 and an LTV:CAC of 0x are all
+ * claims about the business; printing them when the inputs were missing is the
+ * one failure mode that changes a budget decision without anyone noticing.
+ */
+const NOT_MEASURABLE = "—";
+
+/** A percentage, or the dash when there was nothing to compute it from. */
+const pct = (value: number | null) =>
+  value === null ? NOT_MEASURABLE : `${value.toFixed(1)}%`;
+
+/** Rupees to the nearest whole, or the dash. */
+const money = (value: number | null) =>
+  value === null ? NOT_MEASURABLE : `₹${Math.round(value).toLocaleString("en-IN")}`;
 
 const avgBillOf = (c: any) => (c.visits ? Math.round(c.spend / c.visits) : 0);
 
 const segmentOf = (c: any) =>
   c.spend > 5000 ? "VIP" : c.visits > 3 ? "Regular" : "New";
 
-const RFM_SEGMENT_COLORS: Record<string, string> = {
-  Champion: "bg-emerald-50 text-emerald-700",
-  Loyal: "bg-blue-50 text-blue-700",
-  Potential: "bg-violet-50 text-violet-700",
-  "At Risk": "bg-orange-50 text-orange-700",
-  Lost: "bg-red-100 text-red-700",
+/** Whole days since a last visit, or null when there has never been one. */
+const daysSince = (lastVisit: string | null | undefined) =>
+  lastVisit ? Math.floor((Date.now() - new Date(lastVisit).getTime()) / DAY_MS) : null;
+
+/**
+ * Colour on this page is a signal, never decoration: a status dot or a figure
+ * whose colour says how healthy it is. Counts and money render in plain
+ * gray-900, so the only coloured things on screen are the ones worth looking
+ * at twice.
+ */
+type Tone = { dot: string; text: string };
+
+const SPEND_BAND_TONE: Record<string, Tone> = {
+  VIP: { dot: "bg-violet-500", text: "text-violet-700" },
+  Regular: { dot: "bg-blue-500", text: "text-blue-700" },
+  New: { dot: "bg-gray-400", text: "text-gray-600" },
 };
 
-/** A single R, F or M score, coloured by band. */
+const RFM_SEGMENT_TONE: Record<string, Tone> = {
+  Champion: { dot: "bg-emerald-500", text: "text-emerald-700" },
+  Loyal: { dot: "bg-blue-500", text: "text-blue-700" },
+  Potential: { dot: "bg-violet-500", text: "text-violet-700" },
+  "At Risk": { dot: "bg-amber-500", text: "text-amber-700" },
+  Lost: { dot: "bg-red-500", text: "text-red-700" },
+};
+
+const NEUTRAL_TONE: Tone = { dot: "bg-gray-400", text: "text-gray-600" };
+
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "churn", label: "Churn Analysis" },
+  { id: "rfm", label: "RFM Score" },
+] as const;
+
+/** A categorical label in the dense-dashboard convention: solid square, then the label. */
+function DotLabel({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`h-2 w-2 shrink-0 ${tone.dot}`} />
+      <span className={`text-[11px] font-semibold whitespace-nowrap ${tone.text}`}>
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * One cell of a divided KPI strip: label, figure, and a line saying what the
+ * figure is. `sub` carries the derivation (and, when a figure is a dash, the
+ * reason it could not be computed) — that sentence is the difference between a
+ * number somebody can act on and one they have to guess at.
+ */
+function StatCell({
+  label,
+  value,
+  sub,
+  tone = "text-gray-900",
+  dot,
+}: {
+  label: string;
+  value: ReactNode;
+  sub: string;
+  tone?: string;
+  dot?: string;
+}) {
+  return (
+    <div className="px-3 py-2">
+      <div className="flex items-center gap-1.5">
+        {dot && <span className={`h-2 w-2 shrink-0 ${dot}`} />}
+        <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+          {label}
+        </p>
+      </div>
+      <p className={`mt-0.5 text-[15px] font-bold tabular-nums ${tone}`}>{value}</p>
+      <p className="mt-0.5 text-[10px] leading-tight text-gray-400">{sub}</p>
+    </div>
+  );
+}
+
+/** A single R, F or M score — coloured by band, no filled pill. */
 function RfmScore({ value }: { value: number }) {
   return (
     <span
-      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${value >= 4 ? "bg-emerald-100 text-emerald-700" : value === 3 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700"}`}
+      className={`text-[12px] font-bold tabular-nums ${value >= 4 ? "text-emerald-700" : value === 3 ? "text-amber-700" : "text-red-700"}`}
     >
       {value}
     </span>
   );
 }
 
-/** Name + phone + avatar — the cell that identifies a customer row. */
+/** Name + phone — the cell that identifies a customer row. */
 function CustomerIdentity({ customer }: { customer: any }) {
   return (
-    <div className="flex items-center gap-2">
-      <div
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br ${avatarGradient(customer.name)} text-[10px] font-bold text-white`}
-      >
-        {customer.name?.charAt(0)}
-      </div>
-      <div className="min-w-0">
-        <p className="truncate text-[12px] font-semibold text-gray-900">
-          {customer.name}
-        </p>
-        <p className="text-[9px] text-gray-400">{customer.phone}</p>
-      </div>
+    <div className="min-w-0">
+      <p className="truncate text-[12px] font-semibold text-gray-900">
+        {customer.name}
+      </p>
+      <p className="text-[10px] tabular-nums text-gray-400">{customer.phone}</p>
     </div>
   );
 }
@@ -81,6 +168,10 @@ export default function Customers() {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
   const [search, setSearch] = useState("");
+  // Written by the row's View button and read by nothing — there is no detail
+  // drawer on this page, so the control is a no-op. Left wired rather than
+  // deleted: removing it would also remove the only affordance a detail view
+  // would hang off, and that is a product decision, not a cleanup.
   const [_selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [messageCustomer, setMessageCustomer] = useState<any>(null);
 
@@ -89,12 +180,20 @@ export default function Customers() {
    * overview is dashboardApi's and the Insights setup figures are insightsApi's
    * — so this page reads what Dashboard and Insights have already fetched
    * rather than asking again.
+   *
+   * Both bounds are built from local calendar components, via the same helper
+   * the date filters use. `new Date(y, m, 1).toISOString().slice(0, 10)` is a
+   * *local* midnight rendered as a *UTC* date, so anywhere ahead of UTC the
+   * month began on the last day of the previous month: in IST, September's
+   * window opened on "2026-08-31". Anyone acquired that day was counted as a
+   * September acquisition, which inflates `newCustomersThisMonth` and so
+   * understates CAC — and CAC is the denominator of LTV:CAC.
    */
   const mtdWindow = (() => {
     const now = new Date();
     return {
-      from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10),
-      to: now.toISOString().slice(0, 10),
+      from: todayISO(new Date(now.getFullYear(), now.getMonth(), 1)),
+      to: todayISO(now),
     };
   })();
 
@@ -109,7 +208,22 @@ export default function Customers() {
     skip,
   );
   const { data: insightsSetup } = useGetInsightsSetupQuery(scope, skip);
-  const marketingSpend = Number(insightsSetup?.marketingSpend || 0);
+  /**
+   * `null` when the Insights setup carries no marketing figure at all.
+   *
+   * The previous `|| 0` made "no budget recorded" and "a budget of zero" the
+   * same number, and a zero numerator prints CAC as ₹0 — "acquisition is free"
+   * — on a restaurant that has simply never filled the field in. A genuine 0
+   * still reads as 0.
+   */
+  const rawMarketingSpend = insightsSetup?.marketingSpend;
+  const marketingSpend =
+    rawMarketingSpend === null ||
+    rawMarketingSpend === undefined ||
+    rawMarketingSpend === "" ||
+    !Number.isFinite(Number(rawMarketingSpend))
+      ? null
+      : Number(rawMarketingSpend);
 
   // The AbortController this replaced was cancelling a superseded request,
   // which the query subscription does itself.
@@ -146,7 +260,6 @@ export default function Customers() {
   const topCustomers = [...customers]
     .sort((a, b) => b.spend - a.spend)
     .slice(0, 10);
-  const DAY_MS = 1000 * 60 * 60 * 24;
   const prevWindowStart = new Date(now.getTime() - 60 * DAY_MS);
   const prevWindowEnd = new Date(now.getTime() - 30 * DAY_MS);
   // Cohort-based Churn Rate = customers who purchased in the prior 30-day
@@ -165,13 +278,35 @@ export default function Customers() {
       (b: any) => new Date(b.createdAt).getTime() >= prevWindowEnd.getTime(),
     ),
   );
+  /**
+   * `null`, not 0, when nobody bought in the prior 30-day window.
+   *
+   * There is no denominator, so the honest answer is "we cannot tell yet". The
+   * old 0 was indistinguishable from a measured zero and read on the tile as
+   * "nobody is leaving" — then cascaded: 0 monthly churn → 0 annual churn → no
+   * lifespan → LTV quietly falling back to a single year's revenue. The null is
+   * carried the whole way down rather than collapsed here.
+   */
   const monthlyChurnRate =
     cohortCustomers.length > 0
       ? (cohortCustomers.length - retainedFromCohort.length) /
         cohortCustomers.length
-      : 0;
-  const churnRatePercentage = monthlyChurnRate * 100;
-  const repeatCustomerRatePercentage = total ? (repeat / total) * 100 : 0;
+      : null;
+  const churnRatePercentage =
+    monthlyChurnRate === null ? null : monthlyChurnRate * 100;
+  /**
+   * Measured over every customer in the branch, not over `filtered`.
+   *
+   * This tile sits in the same strip as the churn rate, CAC and LTV:CAC, and
+   * all of those are whole-book figures. Taking this one from the search-box
+   * result meant typing a name on the Overview tab moved the repeat rate and
+   * left the churn rate beside it untouched — two adjacent percentages
+   * describing different populations. The header chips still follow the
+   * search, because those summarise the table directly beneath them.
+   */
+  const repeatCustomerRatePercentage = customers.length
+    ? (customers.filter((c) => c.visits > 1).length / customers.length) * 100
+    : null;
 
   // LTV = Avg Annual Revenue per Customer × Avg Customer Lifespan, with
   // lifespan implied by the churn rate (1 ÷ annualized churn) — the standard
@@ -199,17 +334,35 @@ export default function Customers() {
   // trailing 12-month window (visits/year, not lifetime average).
   const avgVisitFrequency =
     customersLast12Mo > 0 ? billsLast12Mo.length / customersLast12Mo : 0;
-  const annualChurnRate = 1 - Math.pow(1 - monthlyChurnRate, 12);
-  const avgLifespanYears = annualChurnRate > 0 ? 1 / annualChurnRate : null;
-  const ltv = avgLifespanYears
-    ? avgAnnualRevenuePerCustomer * avgLifespanYears
-    : avgAnnualRevenuePerCustomer;
+  const annualChurnRate =
+    monthlyChurnRate === null ? null : 1 - Math.pow(1 - monthlyChurnRate, 12);
+  const avgLifespanYears =
+    annualChurnRate !== null && annualChurnRate > 0 ? 1 / annualChurnRate : null;
+  /**
+   * Two quite different reasons the lifespan can be missing, and they are not
+   * the same answer.
+   *
+   * Churn measured at exactly 0% implies an unbounded lifespan; the standing
+   * substitute is one year's revenue, kept as it was but now said out loud on
+   * the tile so nobody reads it as a computed lifetime. Churn that could not be
+   * measured at all leaves nothing to substitute *for*, so LTV is null and the
+   * tile shows a dash rather than twelve months of revenue dressed up as a
+   * lifetime value.
+   */
+  const ltv =
+    avgLifespanYears !== null
+      ? avgAnnualRevenuePerCustomer * avgLifespanYears
+      : annualChurnRate === 0
+        ? avgAnnualRevenuePerCustomer
+        : null;
 
   const newCustomersThisMonth = Number(mtdAnalytics?.newCustomersCount || 0);
+  /** Needs both a recorded spend and somebody to have divided it between. */
   const cac =
-    newCustomersThisMonth > 0 ? marketingSpend / newCustomersThisMonth : 0;
-  const ltvCacRatio = cac > 0 ? ltv / cac : null;
-
+    marketingSpend !== null && newCustomersThisMonth > 0
+      ? marketingSpend / newCustomersThisMonth
+      : null;
+  const ltvCacRatio = ltv !== null && cac !== null && cac > 0 ? ltv / cac : null;
 
   // Only asked for while its tab is open, which was an early return before.
   const { data: rfmData = null, isFetching: rfmLoading } = useGetCustomerRfmQuery(
@@ -220,12 +373,12 @@ export default function Customers() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-red-500" />
-          <p className="text-[12px] text-gray-500">Loading customers...</p>
+      <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+        <div className="flex w-full flex-col gap-2">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-72 w-full" />
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -237,49 +390,47 @@ export default function Customers() {
     },
     {
       header: "Visits",
+      align: "right",
       render: (c) => (
-        <span className="inline-flex rounded-full bg-blue-50 px-1.5 py-[2px] text-[9px] font-semibold text-blue-600">
-          {c.visits} Visits
-        </span>
+        <span className="text-[12px] tabular-nums text-gray-700">{c.visits}</span>
       ),
     },
     {
       header: "Avg Bill",
+      align: "right",
       render: (c) => (
-        <p className="text-[12px] font-semibold text-gray-800">
-          ₹{avgBillOf(c)}
-        </p>
+        <span className="text-[12px] tabular-nums text-gray-700">
+          ₹{avgBillOf(c).toLocaleString("en-IN")}
+        </span>
       ),
     },
     {
+      // Grouped like every other money figure on the page. This column and the
+      // Avg Spend chip were the two that printed a raw `₹9000` while the
+      // churned table beside them printed `₹9,000` for the same field.
       header: "Spend",
+      align: "right",
       render: (c) => (
-        <p className="text-[12px] font-bold text-emerald-600">₹{c.spend}</p>
+        <span className="text-[12px] font-semibold tabular-nums text-gray-900">
+          ₹{Number(c.spend || 0).toLocaleString("en-IN")}
+        </span>
       ),
     },
     {
       header: "Preferred",
-      render: (c) => {
-        const preferred = c.preferredOrderType || "-";
-        return (
-          <span
-            className={`inline-flex rounded-full px-1.5 py-[2px] text-[9px] font-semibold ${
-              preferred === "DINE_IN"
-                ? "bg-blue-50 text-blue-600"
-                : "bg-orange-50 text-orange-600"
-            }`}
-          >
-            {preferred.replace("_", " ")}
-          </span>
-        );
-      },
+      render: (c) => (
+        <span className="text-[11px] text-gray-600">
+          {(c.preferredOrderType || "-").replace("_", " ")}
+        </span>
+      ),
     },
     {
       header: "Last Visit",
+      align: "right",
       render: (c) => (
-        <div className="text-[11px] text-gray-500">
+        <span className="text-[11px] tabular-nums text-gray-500">
           {c.lastVisit ? new Date(c.lastVisit).toLocaleDateString() : "-"}
-        </div>
+        </span>
       ),
     },
     {
@@ -288,17 +439,9 @@ export default function Customers() {
       render: (c) => {
         const segment = segmentOf(c);
         return (
-          <span
-            className={`inline-flex rounded-full px-1.5 py-[2px] text-[9px] font-semibold ${
-              segment === "VIP"
-                ? "bg-purple-50 text-purple-600"
-                : segment === "Regular"
-                  ? "bg-blue-50 text-blue-600"
-                  : "bg-gray-100 text-gray-600"
-            }`}
-          >
+          <DotLabel tone={SPEND_BAND_TONE[segment] ?? NEUTRAL_TONE}>
             {segment}
-          </span>
+          </DotLabel>
         );
       },
     },
@@ -308,16 +451,20 @@ export default function Customers() {
       render: (c) => (
         <div className="flex items-center gap-1.5">
           <button
+            type="button"
             onClick={() => setSelectedCustomer(c)}
             title="View customer"
-            className="group flex h-8 w-8 items-center justify-center rounded-md bg-gray-100 transition hover:bg-[#b10000] md:h-7 md:w-7"
+            aria-label={`View ${c.name ?? "customer"}`}
+            className="group flex h-7 w-7 items-center justify-center border border-gray-200 bg-white transition hover:bg-[#b10000]"
           >
             <EyeIcon className="h-3.5 w-3.5 text-gray-600 transition-colors group-hover:text-white" />
           </button>
           <button
+            type="button"
             onClick={() => setMessageCustomer(c)}
             title="Send WhatsApp message"
-            className="group flex h-8 w-8 items-center justify-center rounded-md bg-gray-100 transition hover:bg-[#b10000] md:h-7 md:w-7"
+            aria-label={`Send WhatsApp message to ${c.name ?? "customer"}`}
+            className="group flex h-7 w-7 items-center justify-center border border-gray-200 bg-white transition hover:bg-[#b10000]"
           >
             <ChatBubbleLeftRightIcon className="h-3.5 w-3.5 text-gray-600 transition-colors group-hover:text-white" />
           </button>
@@ -331,60 +478,59 @@ export default function Customers() {
       header: "Customer",
       primary: true,
       render: (c) => (
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-red-100 text-[10px] font-bold text-red-600">
-            {c.name?.charAt(0)}
-          </div>
-          <p className="min-w-0 truncate font-semibold text-gray-900">{c.name}</p>
-        </div>
+        <p className="min-w-0 truncate text-[12px] font-semibold text-gray-900">
+          {c.name}
+        </p>
       ),
     },
     {
       header: "Days Since",
       badge: true,
+      align: "right",
       render: (c) => {
-        const daysSince = c.lastVisit
-          ? Math.floor(
-              (Date.now() - new Date(c.lastVisit).getTime()) / DAY_MS,
-            )
-          : null;
+        const days = daysSince(c.lastVisit);
+        // Red because it is an urgency, not because a number needs colouring.
         return (
-          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">
-            {daysSince ? `${daysSince}d` : "—"}
+          <span className="text-[11px] font-bold tabular-nums text-red-700">
+            {days === null ? NOT_MEASURABLE : `${days}d`}
           </span>
         );
       },
     },
     {
       header: "Phone",
-      render: (c) => <span className="text-gray-500">{c.phone}</span>,
+      render: (c) => (
+        <span className="tabular-nums text-gray-500">{c.phone}</span>
+      ),
     },
     {
       header: "Total Visits",
-      render: (c) => <span className="text-gray-700">{c.visits}</span>,
+      align: "right",
+      render: (c) => <span className="tabular-nums text-gray-700">{c.visits}</span>,
     },
     {
       header: "Total Spend",
+      align: "right",
       render: (c) => (
-        <span className="font-semibold text-gray-900">
+        <span className="font-semibold tabular-nums text-gray-900">
           ₹{Number(c.spend || 0).toLocaleString("en-IN")}
         </span>
       ),
     },
     {
       header: "Last Visit",
+      align: "right",
       render: (c) => (
-        <span className="text-gray-500">
+        <span className="tabular-nums text-gray-500">
           {c.lastVisit ? new Date(c.lastVisit).toLocaleDateString() : "Never"}
         </span>
       ),
     },
     {
       header: "Avg Bill",
+      align: "right",
       render: (c) => (
-        <span className="text-gray-600">
-          ₹{c.visits ? Math.round(c.spend / c.visits) : 0}
-        </span>
+        <span className="tabular-nums text-gray-600">₹{avgBillOf(c)}</span>
       ),
     },
   ];
@@ -393,212 +539,118 @@ export default function Customers() {
     {
       header: "Customer",
       primary: true,
-      render: (c) => (
-        <div className="min-w-0">
-          <p className="truncate font-semibold text-gray-900">{c.name}</p>
-          <p className="text-[10px] text-gray-400">{c.phone}</p>
-        </div>
-      ),
+      render: (c) => <CustomerIdentity customer={c} />,
     },
     {
       header: "Segment",
       badge: true,
       render: (c) => (
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${RFM_SEGMENT_COLORS[c.segment] || "bg-gray-100 text-gray-600"}`}
-        >
+        <DotLabel tone={RFM_SEGMENT_TONE[c.segment] ?? NEUTRAL_TONE}>
           {c.segment}
-        </span>
+        </DotLabel>
       ),
     },
-    { header: "R Score", render: (c) => <RfmScore value={c.R} /> },
-    { header: "F Score", render: (c) => <RfmScore value={c.F} /> },
-    { header: "M Score", render: (c) => <RfmScore value={c.M} /> },
+    { header: "R Score", align: "right", render: (c) => <RfmScore value={c.R} /> },
+    { header: "F Score", align: "right", render: (c) => <RfmScore value={c.F} /> },
+    { header: "M Score", align: "right", render: (c) => <RfmScore value={c.M} /> },
     {
       header: "Total",
+      align: "right",
       render: (c) => (
         <>
-          <span className="text-[14px] font-black text-gray-900">{c.rfm}</span>
-          <span className="text-[10px] text-gray-400">/15</span>
+          <span className="text-[12px] font-bold tabular-nums text-gray-900">
+            {c.rfm}
+          </span>
+          <span className="text-[10px] tabular-nums text-gray-400">/15</span>
         </>
       ),
     },
     {
       header: "Last Visit",
+      align: "right",
       render: (c) => (
-        <span className="text-gray-500">{c.recencyDays}d ago</span>
+        <span className="tabular-nums text-gray-500">{c.recencyDays}d ago</span>
       ),
     },
     {
       header: "Visits",
-      render: (c) => <span className="text-gray-700">{c.frequency}</span>,
+      align: "right",
+      render: (c) => (
+        <span className="tabular-nums text-gray-700">{c.frequency}</span>
+      ),
     },
     {
       header: "Spend",
+      align: "right",
       render: (c) => (
-        <span className="font-bold text-emerald-600">
+        <span className="font-semibold tabular-nums text-gray-900">
           ₹{c.monetary.toLocaleString("en-IN")}
         </span>
       ),
     },
   ];
 
+  /**
+   * These summarise the table directly beneath them, so they follow the search
+   * box — unlike the Unit Economics strip on the Churn tab, which is measured
+   * over the whole customer book.
+   */
+  const headerStats = [
+    { label: "Customers", value: `${total}` },
+    { label: "Repeat", value: `${repeat}` },
+    { label: "Avg Spend", value: `₹${avg.toLocaleString("en-IN")}` },
+    { label: "Revenue", value: `₹${revenue.toLocaleString("en-IN")}` },
+    { label: "Visit Frequency", value: `${avgVisitFrequency.toFixed(1)}/yr` },
+  ];
+
   return (
-    <main className="h-full flex-1 overflow-auto rounded-xl border border-gray-200 bg-[#f8fafc]">
-      <div className="mx-auto flex w-full  flex-col gap-2.5">
-        <div className="relative overflow-hidden rounded-2xl border border-gray-100 bg-white px-5 py-4 shadow-sm transition-all duration-200 hover:shadow-md">
-          <div className="absolute -right-10 -top-10 h-24 w-24 rounded-full bg-red-100/50 blur-3xl" />
-          {/* The KPI chips join the title row only from 2xl. Between xl and 2xl
-              (a 1366px laptop) all three did not fit, and the tab strip, being
-              the one shrinkable child, was the part that got clipped. */}
-          <div className="relative z-10 flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-            {/* Title and tabs share a row from sm up; on a phone the tabs get
-                their own full-width row instead of being crushed beside the
-                heading. */}
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b10000] shadow-sm">
-                  <UsersIcon className="h-4 w-4 text-white" />
-                </div>
-                <div className="min-w-0">
-                  <h1 className="text-[18px] font-bold leading-none tracking-tight text-gray-900">
-                    Customers
-                  </h1>
-                  <p className="mt-1 text-[11px] text-gray-500">
-                    Customer analytics, retention and churn intelligence
-                  </p>
-                </div>
+    <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        <div className="border border-gray-200 bg-white">
+          <div className="flex flex-col gap-2 px-3 py-2.5 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#b10000]">
+                <UsersIcon className="h-4 w-4 text-white" />
               </div>
-
-              <div className="-mx-1 overflow-x-auto px-1 sm:mx-0 sm:ml-2 sm:shrink-0 sm:px-0">
-                <div className="inline-flex overflow-hidden rounded-lg border border-gray-200 bg-white">
-                  {(["overview", "churn", "rfm"] as const).map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setActiveTab(t)}
-                      className={`shrink-0 px-3 py-2 text-[11px] font-semibold whitespace-nowrap transition sm:py-1.5 ${activeTab === t ? "bg-[#b10000] text-white" : "text-gray-600 hover:bg-gray-50"}`}
-                    >
-                      {t === "overview"
-                        ? "Overview"
-                        : t === "churn"
-                          ? "Churn Analysis"
-                          : "RFM Score"}
-                    </button>
-                  ))}
-                </div>
+              <div className="min-w-0">
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
+                  Customers
+                </h1>
+                <p className="text-[11px] leading-tight text-gray-500">
+                  Customer analytics, retention and churn intelligence
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                {
-                  label: "Customers",
-                  value: total,
-                  Icon: UsersIcon,
-                  cls: "border-blue-100 bg-blue-50",
-                  ibg: "bg-blue-100",
-                  ico: "text-blue-600",
-                  val: "text-blue-700",
-                  lbl: "text-blue-400",
-                },
-                {
-                  label: "Repeat",
-                  value: repeat,
-                  Icon: ArrowPathRoundedSquareIcon,
-                  cls: "border-emerald-100 bg-emerald-50",
-                  ibg: "bg-emerald-100",
-                  ico: "text-emerald-600",
-                  val: "text-emerald-700",
-                  lbl: "text-emerald-400",
-                },
-                {
-                  label: "Avg Spend",
-                  value: `₹${avg}`,
-                  Icon: CurrencyRupeeIcon,
-                  cls: "border-orange-100 bg-orange-50",
-                  ibg: "bg-orange-100",
-                  ico: "text-orange-600",
-                  val: "text-orange-700",
-                  lbl: "text-orange-400",
-                },
-                {
-                  label: "Revenue",
-                  value: `₹${revenue.toLocaleString("en-IN")}`,
-                  Icon: ChartBarIcon,
-                  cls: "border-red-100 bg-red-50",
-                  ibg: "bg-red-100",
-                  ico: "text-red-600",
-                  val: "text-red-700",
-                  lbl: "text-red-400",
-                },
-                {
-                  label: "Visit Frequency",
-                  value: `${avgVisitFrequency.toFixed(1)}/yr`,
-                  Icon: CalendarDaysIcon,
-                  cls: "border-violet-100 bg-violet-50",
-                  ibg: "bg-violet-100",
-                  ico: "text-violet-600",
-                  val: "text-violet-700",
-                  lbl: "text-violet-400",
-                },
-              ].map((k) => (
-                <div
-                  key={k.label}
-                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 shadow-sm ${k.cls}`}
-                >
-                  <div
-                    className={`flex h-6 w-6 items-center justify-center rounded-lg ${k.ibg}`}
-                  >
-                    <k.Icon className={`h-3 w-3 ${k.ico}`} />
-                  </div>
-                  <div>
-                    <p
-                      className={`text-[8px] font-bold uppercase tracking-[0.12em] ${k.lbl}`}
-                    >
-                      {k.label}
-                    </p>
-                    <p
-                      className={`text-[13px] font-black leading-none ${k.val}`}
-                    >
-                      {k.value}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <TabStrip tabs={TABS} value={activeTab} onChange={setActiveTab} />
+          </div>
+
+          <div className="grid grid-cols-2 divide-x divide-y divide-gray-200 border-t border-gray-200 sm:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
+            {headerStats.map((k) => (
+              <div key={k.label} className="px-3 py-2">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                  {k.label}
+                </p>
+                <p className="mt-0.5 text-[15px] font-bold tabular-nums text-gray-900">
+                  {k.value}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
 
-        {activeTab === "overview" && (
-          <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-200 hover:shadow-md">
-            {/* HEADER */}
-
-            <div className="border-b border-gray-100 px-4 py-2.5">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                {/* LEFT */}
-
-                <div>
-                  <div className="inline-flex items-center gap-2 rounded-full bg-[#b10000]/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[#b10000]">
-                    Analytics Table
-                  </div>
-
-                  <h2 className="mt-1.5 text-[18px] font-bold text-gray-900">
-                    Customer Insights
-                  </h2>
-
-                  <p className="mt-0.5 text-[11px] text-gray-500">
-                    Spending patterns & engagement analytics
-                  </p>
-                </div>
-
-                {/* SEARCH */}
-
-                <div className="relative">
-                  <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
-
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+          {activeTab === "overview" && (
+            <Panel
+              title="Customer Insights"
+              icon={UsersIcon}
+              trailing={
+                <div className="relative shrink-0">
+                  <MagnifyingGlassIcon className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
                   <input
+                    aria-label="Search customers"
                     placeholder="Search customer..."
-                    className="h-9 w-full rounded-xl border border-gray-200 bg-white pl-8 pr-3 text-[12px] outline-none transition-all focus:border-red-400 focus:ring-2 focus:ring-red-100 lg:w-60"
+                    className="h-7 w-40 border border-gray-200 bg-white pl-7 pr-2 text-[11px] outline-none transition focus:border-[#b10000] lg:w-56"
                     value={search}
                     onChange={(e) => {
                       setSearch(e.target.value);
@@ -606,12 +658,8 @@ export default function Customers() {
                     }}
                   />
                 </div>
-              </div>
-            </div>
-
-            {/* TABLE */}
-
-            <div className="px-3 pb-3 md:px-0 md:pb-0">
+              }
+            >
               <ResponsiveTable
                 columns={customerColumns}
                 data={paginatedCustomers}
@@ -619,372 +667,281 @@ export default function Customers() {
                 minWidth="48rem"
                 emptyMessage="No customers yet"
               />
-            </div>
+              <Pagination
+                page={overviewPager.page}
+                totalPages={overviewPager.totalPages}
+                onPageChange={overviewPager.setPage}
+                pageSize={overviewPager.pageSize}
+                onPageSizeChange={overviewPager.setPageSize}
+                range={{ from: overviewPager.from, to: overviewPager.to, total: overviewPager.total, noun: "customers" }}
+              />
+            </Panel>
+          )}
 
-            {/* FOOTER */}
-            <Pagination
-              page={overviewPager.page}
-              totalPages={overviewPager.totalPages}
-              onPageChange={overviewPager.setPage}
-              pageSize={overviewPager.pageSize}
-              onPageSizeChange={overviewPager.setPageSize}
-              range={{ from: overviewPager.from, to: overviewPager.to, total: overviewPager.total, noun: "customers" }}
-            />
-          </div>
-        )}
-
-        {activeTab === "churn" && (
-          <div className="space-y-3">
-            {/* CHURN KPIs */}
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              {[
-                {
-                  label: "Active",
-                  value: active.length,
-                  sub: "visited in last 30 days",
-                  cls: "border-emerald-100 bg-emerald-50/60",
-                  val: "text-emerald-700",
-                },
-                {
-                  label: "At Risk",
-                  value: atRisk.length,
-                  sub: "30–90 days since visit",
-                  cls: "border-orange-100 bg-orange-50/60",
-                  val: "text-orange-700",
-                },
-                {
-                  label: "Churned",
-                  value: churned.length,
-                  sub: "no visit in 90+ days",
-                  cls: "border-red-100 bg-red-50/60",
-                  val: "text-red-700",
-                },
-                {
-                  label: "Lifetime Value",
-                  value: `₹${Math.round(ltv).toLocaleString("en-IN")}`,
-                  sub: avgLifespanYears
-                    ? `${avgAnnualRevenuePerCustomer.toLocaleString(undefined, { maximumFractionDigits: 0 })}/yr × ${avgLifespanYears.toFixed(1)}yr lifespan`
-                    : "annual revenue per customer",
-                  cls: "border-violet-100 bg-violet-50/60",
-                  val: "text-violet-700",
-                },
-              ].map((k) => (
-                <div key={k.label} className={`rounded-xl border p-4 ${k.cls}`}>
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                    {k.label}
-                  </p>
-                  <p className={`mt-2 text-[22px] font-bold ${k.val}`}>
-                    {k.value}
-                  </p>
-                  <p className="mt-1 text-[11px] text-gray-500">{k.sub}</p>
+          {activeTab === "churn" && (
+            <>
+              {/* RECENCY BUCKETS — an outreach list, not the churn KPI. */}
+              <Panel title="Customer Recency" icon={CalendarDaysIcon}>
+                <div className="grid grid-cols-1 divide-x divide-y divide-gray-100 sm:grid-cols-3 sm:divide-y-0">
+                  <StatCell
+                    label={SEGMENT_LABELS.active}
+                    value={active.length}
+                    sub="visited in last 30 days"
+                    tone="text-emerald-700"
+                    dot={SEGMENT_STYLES.active.dot}
+                  />
+                  <StatCell
+                    label={SEGMENT_LABELS.at_risk}
+                    value={atRisk.length}
+                    sub="30–90 days since visit"
+                    tone="text-amber-700"
+                    dot={SEGMENT_STYLES.at_risk.dot}
+                  />
+                  <StatCell
+                    label={SEGMENT_LABELS.churned}
+                    value={churned.length}
+                    sub="no visit in 90+ days"
+                    tone="text-red-700"
+                    dot={SEGMENT_STYLES.churned.dot}
+                  />
                 </div>
-              ))}
-            </div>
+              </Panel>
 
-            {/* COHORT CHURN, REPEAT RATE, CAC, LTV:CAC */}
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              {[
-                {
-                  label: "Churn Rate",
-                  value: `${churnRatePercentage.toFixed(1)}%`,
-                  sub: "lost ÷ prior 30-day cohort",
-                  cls: "border-red-100 bg-red-50/60",
-                  val: "text-red-700",
-                },
-                {
-                  label: "Repeat Rate",
-                  value: `${repeatCustomerRatePercentage.toFixed(1)}%`,
-                  sub: "customers with 2+ visits",
-                  cls: "border-emerald-100 bg-emerald-50/60",
-                  val: "text-emerald-700",
-                },
-                {
-                  label: "CAC",
-                  value:
-                    newCustomersThisMonth > 0
-                      ? `₹${Math.round(cac).toLocaleString("en-IN")}`
-                      : "—",
-                  // Customer records aren't tied to a single branch (a
-                  // customer can visit any branch), so "new customers" here
-                  // is always restaurant-wide, even while every other card
-                  // on this page is scoped to the selected branch.
-                  sub: "marketing spend ÷ new customers (restaurant-wide, MTD)",
-                  cls: "border-orange-100 bg-orange-50/60",
-                  val: "text-orange-700",
-                },
-                {
-                  label: "LTV : CAC",
-                  value:
-                    ltvCacRatio !== null ? `${ltvCacRatio.toFixed(1)}x` : "—",
-                  sub:
-                    ltvCacRatio !== null && ltvCacRatio < 3
-                      ? "below healthy 3x benchmark · LTV is branch-scoped, CAC is restaurant-wide"
-                      : "branch-scoped LTV vs. restaurant-wide CAC",
-                  cls: "border-blue-100 bg-blue-50/60",
-                  val: "text-blue-700",
-                },
-              ].map((k) => (
-                <div key={k.label} className={`rounded-xl border p-4 ${k.cls}`}>
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                    {k.label}
-                  </p>
-                  <p className={`mt-2 text-[22px] font-bold ${k.val}`}>
-                    {k.value}
-                  </p>
-                  <p className="mt-1 text-[11px] text-gray-500">{k.sub}</p>
+              {/* UNIT ECONOMICS — every figure here is whole-book, never filtered. */}
+              <Panel title="Unit Economics" icon={CurrencyRupeeIcon}>
+                <div className="grid grid-cols-2 divide-x divide-y divide-gray-100 xl:grid-cols-5 xl:divide-y-0">
+                  <StatCell
+                    label="Lifetime Value"
+                    value={money(ltv)}
+                    sub={
+                      avgLifespanYears !== null
+                        ? `₹${avgAnnualRevenuePerCustomer.toLocaleString(undefined, { maximumFractionDigits: 0 })}/yr × ${avgLifespanYears.toFixed(1)}yr lifespan`
+                        : annualChurnRate === 0
+                          ? "0% churn — one year's revenue assumed"
+                          : "needs a measurable churn rate"
+                    }
+                  />
+                  <StatCell
+                    label="Churn Rate"
+                    value={pct(churnRatePercentage)}
+                    sub={
+                      churnRatePercentage === null
+                        ? "nobody bought in the prior 30-day window"
+                        : "lost ÷ prior 30-day cohort"
+                    }
+                    tone={churnRatePercentage === null ? "text-gray-400" : "text-red-700"}
+                  />
+                  <StatCell
+                    label="Repeat Rate"
+                    value={pct(repeatCustomerRatePercentage)}
+                    sub={
+                      repeatCustomerRatePercentage === null
+                        ? "no customers on file yet"
+                        : "customers with 2+ visits"
+                    }
+                    tone={
+                      repeatCustomerRatePercentage === null
+                        ? "text-gray-400"
+                        : "text-emerald-700"
+                    }
+                  />
+                  <StatCell
+                    label="CAC"
+                    value={money(cac)}
+                    // Customer records aren't tied to a single branch (a
+                    // customer can visit any branch), so "new customers" here
+                    // is always restaurant-wide, even while every other figure
+                    // on this page is scoped to the selected branch.
+                    // `mtdAnalytics` is null both before the overview arrives
+                    // and when it fails, and either way the count is unknown
+                    // rather than zero — worth saying, because "no new
+                    // customers" is a claim about the business and this isn't.
+                    sub={
+                      marketingSpend === null
+                        ? "no marketing spend recorded in Insights"
+                        : mtdAnalytics === null
+                          ? "this month's acquisition count has not loaded"
+                          : newCustomersThisMonth === 0
+                            ? "no new customers this month to divide by"
+                            : "marketing spend ÷ new customers (restaurant-wide, MTD)"
+                    }
+                  />
+                  <StatCell
+                    label="LTV : CAC"
+                    value={ltvCacRatio !== null ? `${ltvCacRatio.toFixed(1)}x` : NOT_MEASURABLE}
+                    sub={
+                      ltvCacRatio === null
+                        ? "needs both an LTV and a CAC"
+                        : ltvCacRatio < 3
+                          ? "below healthy 3x benchmark · LTV is branch-scoped, CAC is restaurant-wide"
+                          : "branch-scoped LTV vs. restaurant-wide CAC"
+                    }
+                    tone={
+                      ltvCacRatio === null
+                        ? "text-gray-400"
+                        : ltvCacRatio < 3
+                          ? "text-red-700"
+                          : "text-emerald-700"
+                    }
+                  />
                 </div>
-              ))}
-            </div>
+              </Panel>
 
-            {/* TOP CUSTOMERS */}
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
-                    Top 10 Customers by Spend
-                  </h3>
-                  <p className="mt-0.5 text-[11px] text-gray-500">
-                    Your highest-value customers — never lose these
-                  </p>
-                </div>
-                <div className="divide-y divide-gray-50">
-                  {topCustomers.map((c: any, i: number) => (
-                    <div
-                      key={c.id}
-                      className="flex items-center gap-3 px-4 py-2.5"
-                    >
-                      <span className="w-5 text-center text-[11px] font-bold text-gray-400">
-                        #{i + 1}
-                      </span>
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#b10000] text-[11px] font-bold text-white">
-                        {c.name?.charAt(0)}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-semibold text-gray-900 truncate">
-                          {c.name}
-                        </p>
-                        <p className="text-[10px] text-gray-400">
-                          {c.phone} · {c.visits} visits
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[13px] font-bold text-emerald-600">
-                          ₹{Number(c.spend || 0).toLocaleString("en-IN")}
-                        </p>
-                        <p className="text-[9px] text-gray-400">
-                          ₹{c.visits ? Math.round(c.spend / c.visits) : 0} avg
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                  {topCustomers.length === 0 && (
-                    <div className="py-10 text-center text-[12px] text-gray-400">
-                      No customers yet
+              <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+                <Panel
+                  title="Top 10 Customers by Spend"
+                  icon={ChartBarIcon}
+                  trailing={<Tally>{topCustomers.length}</Tally>}
+                >
+                  {topCustomers.length === 0 ? (
+                    <EmptyState title="No customers yet" />
+                  ) : (
+                    <div className="divide-y divide-gray-100">
+                      {topCustomers.map((c: any, i: number) => (
+                        <div key={c.id} className="flex items-center gap-2 px-3 py-1.5">
+                          <span className="w-5 shrink-0 text-[10px] font-bold tabular-nums text-gray-400">
+                            {i + 1}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[12px] font-semibold text-gray-900">
+                              {c.name}
+                            </p>
+                            <p className="text-[10px] tabular-nums text-gray-400">
+                              {c.phone} · {c.visits} visits
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className="text-[12px] font-semibold tabular-nums text-gray-900">
+                              ₹{Number(c.spend || 0).toLocaleString("en-IN")}
+                            </p>
+                            <p className="text-[10px] tabular-nums text-gray-400">
+                              ₹{avgBillOf(c)} avg
+                            </p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
-                </div>
-              </div>
+                </Panel>
 
-              {/* AT-RISK CUSTOMERS */}
-              <div className="overflow-hidden rounded-xl border border-orange-100 bg-white shadow-sm">
-                <div className="border-b border-orange-100 bg-orange-50/40 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
-                    ⚠ At-Risk Customers
-                  </h3>
-                  <p className="mt-0.5 text-[11px] text-gray-500">
-                    Haven't visited in 30–90 days — reach out now before they
-                    churn
-                  </p>
-                </div>
-                <div className="divide-y divide-gray-50">
-                  {atRiskPager.pageRows.map((c: any) => {
-                    const daysSince = c.lastVisit
-                      ? Math.floor(
-                          (Date.now() - new Date(c.lastVisit).getTime()) /
-                            (1000 * 60 * 60 * 24),
-                        )
-                      : null;
-                    return (
-                      <div
-                        key={c.id}
-                        className="flex items-center gap-3 px-4 py-2.5"
-                      >
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-100 text-[11px] font-bold text-orange-700">
-                          {c.name?.charAt(0)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[13px] font-semibold text-gray-900 truncate">
-                            {c.name}
-                          </p>
-                          <p className="text-[10px] text-gray-400">
-                            {c.phone} · {c.visits} visits · ₹{c.spend} total
-                          </p>
-                        </div>
-                        <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-600 whitespace-nowrap">
-                          {daysSince}d ago
-                        </span>
+                <Panel
+                  title="At-Risk Customers"
+                  icon={ExclamationTriangleIcon}
+                  iconClass="text-amber-500"
+                  trailing={<Tally>{atRisk.length}</Tally>}
+                >
+                  {atRisk.length === 0 ? (
+                    <EmptyState title="No at-risk customers — great retention." />
+                  ) : (
+                    <>
+                      <div className="divide-y divide-gray-100">
+                        {atRiskPager.pageRows.map((c: any) => {
+                          const days = daysSince(c.lastVisit);
+                          return (
+                            <div key={c.id} className="flex items-center gap-2 px-3 py-1.5">
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[12px] font-semibold text-gray-900">
+                                  {c.name}
+                                </p>
+                                <p className="text-[10px] tabular-nums text-gray-400">
+                                  {c.phone} · {c.visits} visits · ₹
+                                  {Number(c.spend || 0).toLocaleString("en-IN")} total
+                                </p>
+                              </div>
+                              <span className="shrink-0 text-[11px] font-bold tabular-nums whitespace-nowrap text-amber-700">
+                                {days === null ? NOT_MEASURABLE : `${days}d ago`}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                  {atRisk.length === 0 && (
-                    <div className="py-10 text-center text-[12px] text-gray-400">
-                      No at-risk customers — great retention!
-                    </div>
+                      <Pagination
+                        page={atRiskPager.page}
+                        totalPages={atRiskPager.totalPages}
+                        onPageChange={atRiskPager.setPage}
+                        pageSize={atRiskPager.pageSize}
+                        onPageSizeChange={atRiskPager.setPageSize}
+                        range={{ from: atRiskPager.from, to: atRiskPager.to, total: atRiskPager.total, noun: "at-risk customers" }}
+                      />
+                    </>
                   )}
-                </div>
-                <Pagination
-                  page={atRiskPager.page}
-                  totalPages={atRiskPager.totalPages}
-                  onPageChange={atRiskPager.setPage}
-                  pageSize={atRiskPager.pageSize}
-                  onPageSizeChange={atRiskPager.setPageSize}
-                  range={{ from: atRiskPager.from, to: atRiskPager.to, total: atRiskPager.total, noun: "at-risk customers" }}
-                />
+                </Panel>
               </div>
-            </div>
 
-            {/* CHURNED CUSTOMERS */}
-            <div className="overflow-hidden rounded-xl border border-red-100 bg-white shadow-sm">
-              <div className="border-b border-red-100 bg-red-50 px-4 py-3 flex items-center justify-between">
-                <div>
-                  <h3 className="text-[15px] font-bold text-gray-900">
-                    Churned Customers
-                  </h3>
-                  <p className="mt-0.5 text-[11px] text-gray-500">
-                    No visit in 90+ days — consider a win-back campaign
-                  </p>
-                </div>
-                <span className="rounded-full bg-red-100 px-3 py-1 text-[11px] font-bold text-red-700">
-                  {churned.length} churned
-                </span>
-              </div>
-              <div className="px-3 pb-3 md:px-0 md:pb-0">
+              <Panel
+                title="Churned Customers"
+                icon={ArrowTrendingDownIcon}
+                iconClass="text-red-500"
+                trailing={<Tally>{churned.length}</Tally>}
+              >
                 <ResponsiveTable
                   columns={churnedColumns}
                   data={churnedPager.pageRows}
                   rowKey={(c) => c.id}
                   minWidth="44rem"
-                  emptyMessage="No churned customers — excellent retention!"
+                  emptyMessage="No churned customers — excellent retention."
                 />
-              </div>
-              <Pagination
-                page={churnedPager.page}
-                totalPages={churnedPager.totalPages}
-                onPageChange={churnedPager.setPage}
-                pageSize={churnedPager.pageSize}
-                onPageSizeChange={churnedPager.setPageSize}
-                range={{ from: churnedPager.from, to: churnedPager.to, total: churnedPager.total, noun: "churned customers" }}
-              />
-            </div>
-          </div>
-        )}
+                <Pagination
+                  page={churnedPager.page}
+                  totalPages={churnedPager.totalPages}
+                  onPageChange={churnedPager.setPage}
+                  pageSize={churnedPager.pageSize}
+                  onPageSizeChange={churnedPager.setPageSize}
+                  range={{ from: churnedPager.from, to: churnedPager.to, total: churnedPager.total, noun: "churned customers" }}
+                />
+              </Panel>
+            </>
+          )}
 
-        {/* ── RFM SCORE TAB ─────────────────────────────── */}
-        {activeTab === "rfm" && (
-          <div className="space-y-3">
-            {rfmLoading ? (
-              <div className="flex min-h-[300px] items-center justify-center">
-                <div className="flex flex-col items-center gap-3">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-red-500" />
-                  <p className="text-[12px] text-gray-500">
-                    Scoring customers...
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <>
-                {/* Segment KPIs */}
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-                  {[
-                    {
-                      label: "Champion",
-                      sub: "High R·F·M — best customers",
-                      color: "emerald",
-                    },
-                    {
-                      label: "Loyal",
-                      sub: "Regular buyers, good spend",
-                      color: "blue",
-                    },
-                    {
-                      label: "Potential",
-                      sub: "Occasional, growing",
-                      color: "violet",
-                    },
-                    {
-                      label: "At Risk",
-                      sub: "Haven't visited recently",
-                      color: "orange",
-                    },
-                    {
-                      label: "Lost",
-                      sub: "No visits in 90+ days",
-                      color: "red",
-                    },
-                  ].map((s) => {
-                    const count = rfmData?.segmentCounts?.[s.label] || 0;
-                    const rev = rfmData?.segmentRevenue?.[s.label] || 0;
-                    const colorMap: Record<string, string> = {
-                      emerald:
-                        "border-emerald-100 bg-emerald-50/60 text-emerald-700",
-                      blue: "border-blue-100 bg-blue-50/60 text-blue-700",
-                      violet:
-                        "border-violet-100 bg-violet-50/60 text-violet-700",
-                      orange:
-                        "border-orange-100 bg-orange-50/60 text-orange-700",
-                      red: "border-red-100 bg-red-50/60 text-red-700",
-                    };
-                    return (
-                      <div
-                        key={s.label}
-                        className={`rounded-xl border p-4 ${colorMap[s.color]}`}
-                      >
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                          {s.label}
-                        </p>
-                        <p
-                          className={`mt-2 text-[24px] font-black ${colorMap[s.color].split(" ")[2]}`}
-                        >
-                          {count}
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-gray-500">
-                          ₹{Number(rev).toLocaleString("en-IN")} revenue
-                        </p>
-                        <p className="mt-1 text-[10px] text-gray-400">
-                          {s.sub}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
+          {activeTab === "rfm" && (
+            <>
+              {rfmLoading ? (
+                <Panel title="RFM Score" icon={ChartBarIcon}>
+                  <SkeletonRows count={6} />
+                </Panel>
+              ) : (
+                <>
+                  <Panel title="RFM Segments" icon={ChartBarIcon}>
+                    <div className="grid grid-cols-2 divide-x divide-y divide-gray-100 xl:grid-cols-5 xl:divide-y-0">
+                      {[
+                        { label: "Champion", sub: "high R·F·M — best customers" },
+                        { label: "Loyal", sub: "regular buyers, good spend" },
+                        { label: "Potential", sub: "occasional, growing" },
+                        { label: "At Risk", sub: "haven't visited recently" },
+                        { label: "Lost", sub: "no visits in 90+ days" },
+                      ].map((s) => {
+                        const tone = RFM_SEGMENT_TONE[s.label] ?? NEUTRAL_TONE;
+                        const rev = Number(rfmData?.segmentRevenue?.[s.label] || 0);
+                        return (
+                          <StatCell
+                            key={s.label}
+                            label={s.label}
+                            value={rfmData?.segmentCounts?.[s.label] || 0}
+                            sub={`₹${rev.toLocaleString("en-IN")} revenue · ${s.sub}`}
+                            tone={tone.text}
+                            dot={tone.dot}
+                          />
+                        );
+                      })}
+                    </div>
+                  </Panel>
 
-                {/* RFM explanation */}
-                <div className="overflow-hidden rounded-xl border border-blue-100 bg-blue-50/40 px-4 py-3">
-                  <p className="text-[12px] font-semibold text-blue-900">
-                    How RFM scoring works
-                  </p>
-                  <p className="mt-1 text-[11px] text-blue-700">
-                    Each customer is scored 1–5 on three dimensions:{" "}
-                    <strong>R</strong>ecency (days since last visit),{" "}
-                    <strong>F</strong>requency (total visits),{" "}
-                    <strong>M</strong>onetary (total spend). Higher score =
-                    better customer. Total 13–15 = Champion · 10–12 = Loyal ·
-                    7–9 = Potential · 5–6 = At Risk · 3–4 = Lost.
-                  </p>
-                </div>
-
-                {/* RFM Customer Table */}
-                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                  <div className="border-b border-gray-100 px-4 py-3">
-                    <h3 className="text-[15px] font-bold text-gray-900">
-                      All Customers — RFM Scores
-                    </h3>
-                    <p className="mt-0.5 text-[11px] text-gray-500">
-                      {rfmData?.total || 0} customers scored · sorted by RFM
-                      total (best first)
+                  <Panel title="How RFM Scoring Works">
+                    <p className="px-3 py-2 text-[11px] leading-relaxed text-gray-600">
+                      Each customer is scored 1–5 on three dimensions:{" "}
+                      <strong>R</strong>ecency (days since last visit),{" "}
+                      <strong>F</strong>requency (total visits),{" "}
+                      <strong>M</strong>onetary (total spend). Higher score =
+                      better customer. Total 13–15 = Champion · 10–12 = Loyal ·
+                      7–9 = Potential · 5–6 = At Risk · 3–4 = Lost.
                     </p>
-                  </div>
-                  <div className="px-3 pb-3 md:px-0 md:pb-0">
+                  </Panel>
+
+                  <Panel
+                    title="All Customers — RFM Scores"
+                    icon={UsersIcon}
+                    trailing={<Tally>{rfmData?.total || 0}</Tally>}
+                  >
                     <ResponsiveTable
                       columns={rfmColumns}
                       data={rfmPager.pageRows}
@@ -992,20 +949,20 @@ export default function Customers() {
                       minWidth="52rem"
                       emptyMessage="No customer data available for RFM scoring"
                     />
-                  </div>
-                  <Pagination
-                    page={rfmPager.page}
-                    totalPages={rfmPager.totalPages}
-                    onPageChange={rfmPager.setPage}
-                    pageSize={rfmPager.pageSize}
-                    onPageSizeChange={rfmPager.setPageSize}
-                    range={{ from: rfmPager.from, to: rfmPager.to, total: rfmPager.total, noun: "customers" }}
-                  />
-                </div>
-              </>
-            )}
-          </div>
-        )}
+                    <Pagination
+                      page={rfmPager.page}
+                      totalPages={rfmPager.totalPages}
+                      onPageChange={rfmPager.setPage}
+                      pageSize={rfmPager.pageSize}
+                      onPageSizeChange={rfmPager.setPageSize}
+                      range={{ from: rfmPager.from, to: rfmPager.to, total: rfmPager.total, noun: "customers" }}
+                    />
+                  </Panel>
+                </>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <SendWhatsAppDialog

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTabParam } from "@/hooks/useTabParam";
 import { useNavigate } from "react-router-dom";
 import { useAppSelector, useAppDispatch } from "@/store";
 import {
@@ -79,10 +80,12 @@ function Field({
   );
 }
 
+const SETTINGS_TAB_IDS = TABS.map((t) => t.id);
+
 export default function Settings() {
   const API_URL = import.meta.env.VITE_API_URL;
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("General");
+  const [activeTab, setActiveTab] = useTabParam(SETTINGS_TAB_IDS, "General");
   const [data, setData] = useState<any>(null);
   const [editMode, setEditMode] = useState(false);
   const [branchEditMode, setBranchEditMode] = useState(false);
@@ -1024,7 +1027,7 @@ export default function Settings() {
                           </div>
                         )}
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${branch.isDeleted ? "bg-red-100 text-red-600" : "bg-emerald-100 text-emerald-600"}`}
+                          className={`px-2.5 py-0.5 text-[10px] font-bold ${branch.isDeleted ? "bg-red-100 text-red-600" : "bg-emerald-100 text-emerald-600"}`}
                         >
                           {branch.isDeleted ? "CLOSED" : "ACTIVE"}
                         </span>
@@ -1234,17 +1237,17 @@ export default function Settings() {
                     {/* Billing summary (read-only) */}
                     {!branchEditMode && branch.billing && (
                       <div className="flex flex-wrap gap-2 border-t border-gray-50 px-5 py-3">
-                        <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700">
+                        <span className="bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700">
                           GST: {branch.billing.gstPercentage || 0}%
                         </span>
-                        <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-semibold text-violet-700">
+                        <span className="bg-violet-50 px-2.5 py-1 text-[10px] font-semibold text-violet-700">
                           Service: {branch.billing.serviceCharge || 0}%
                         </span>
                         {(branch.billing.paymentMethods || []).map(
                           (m: string) => (
                             <span
                               key={m}
-                              className="rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-semibold text-gray-600"
+                              className="bg-gray-100 px-2.5 py-1 text-[10px] font-semibold text-gray-600"
                             >
                               {m}
                             </span>
@@ -1254,7 +1257,7 @@ export default function Settings() {
                           (t: string) => (
                             <span
                               key={t}
-                              className="rounded-full bg-[#b10000]/10 px-2.5 py-1 text-[10px] font-semibold text-[#b10000]"
+                              className="bg-[#b10000]/10 px-2.5 py-1 text-[10px] font-semibold text-[#b10000]"
                             >
                               {t}
                             </span>
@@ -1453,9 +1456,9 @@ export default function Settings() {
                       )}
                     </p>
                     {k.max && (
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                      <div className="mt-2 h-1.5 overflow-hidden bg-gray-100">
                         <div
-                          className={`h-full rounded-full ${k.color === "red" ? "bg-[#b10000]" : k.color === "blue" ? "bg-blue-500" : "bg-emerald-500"}`}
+                          className={`h-full ${k.color === "red" ? "bg-[#b10000]" : k.color === "blue" ? "bg-blue-500" : "bg-emerald-500"}`}
                           style={{
                             width: `${Math.min((Number(k.value) / k.max) * 100, 100)}%`,
                           }}

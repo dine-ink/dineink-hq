@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Dialog as HeadlessDialog, DialogTitle } from "@headlessui/react";
 import { Pagination, usePagination } from "@/design";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -32,12 +33,25 @@ import { StatusChip } from "@/design";
 import ReorderDialog from "./ReorderDialog";
 import PayInvoiceDialog from "./PayInvoiceDialog";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { EmptyState, Panel, Tally } from "@/components/common/dashboardUi";
 import { notify, notifySuccess } from "@/utils/notify";
 import { confirmAction } from "@/utils/confirmAction";
 import { clampToToday, todayISO } from "@/utils/dates";
 import { nonNegative } from "@/utils/numberInput";
 
 const API_URL = import.meta.env.VITE_API_URL;
+
+/** The seven row actions, which differ only by glyph and tone. */
+const ACTION_BTN =
+  "flex h-6 w-6 items-center justify-center rounded-lg border border-gray-200 bg-white hover:bg-gray-50";
+
+/** Shared modal chrome: square, bordered, 12px padding — not a floating card. */
+const MODAL_PANEL =
+  "max-h-[85dvh] w-full overflow-y-auto border border-gray-200 bg-white p-3 shadow-xl";
+const MODAL_TITLE = "text-[13px] font-bold text-gray-900";
+const MODAL_LABEL = "mb-1 block text-[11px] font-bold text-gray-600";
+const MODAL_INPUT =
+  "h-7 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-[12px] outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100";
 
 export default function Vendors() {
   const { user } = useAppSelector((s) => s.auth);
@@ -66,12 +80,17 @@ export default function Vendors() {
     open: boolean;
     vendor: any | null;
   }>({ open: false, vendor: null });
+  // `error` is not decoration. Without it a failed request set `data: []` and
+  // the modal said "no price history recorded for this vendor's ingredients
+  // yet" — a statement about the vendor, made on the strength of a request that
+  // never answered. The two have to be told apart.
   const [priceHistoryModal, setPriceHistoryModal] = useState<{
     open: boolean;
     vendor: any | null;
     data: any[];
     loading: boolean;
-  }>({ open: false, vendor: null, data: [], loading: false });
+    error: string | null;
+  }>({ open: false, vendor: null, data: [], loading: false, error: null });
   const [detailModal, setDetailModal] = useState<{
     open: boolean;
     vendor: any | null;
@@ -128,7 +147,22 @@ export default function Vendors() {
     scope,
     skip,
   );
-  const { data: outstanding = [] } = useGetVendorOutstandingQuery(scope, skip);
+  /**
+   * Balances. `isError` is read, which it was not before, and that mattered
+   * more here than anywhere else on the page.
+   *
+   * A failed request left `outstanding` at its `[]` default, and every figure
+   * derived from it then agreed: the header read "Outstanding ₹0", every row
+   * read "Clear", and the balances panel did not render. The page did not fail
+   * to tell you what you owed — it told you, confidently, that you owed every
+   * supplier nothing. On a ledger, a blank is recoverable and a wrong zero is
+   * not.
+   */
+  const {
+    data: outstanding = [],
+    isError: outstandingFailed,
+    refetch: refetchOutstanding,
+  } = useGetVendorOutstandingQuery(scope, skip);
   const { data: performance = [] } = useGetVendorPerformanceQuery(scope, skip);
 
   const [saveVendor] = useSaveVendorMutation();
@@ -234,8 +268,12 @@ export default function Vendors() {
         ).unwrap(),
       ]);
       setDetailModal({ open: true, vendor, payments, invoices, ingredients });
-    } catch {
-      /* silent */
+    } catch (error) {
+      // Three parallel requests, and any one of them rejecting used to leave
+      // this `catch` empty: the modal never opened and the row simply did not
+      // respond to being clicked, which reads as a dead button rather than as
+      // a failure worth retrying.
+      notify(errorMessage(error));
     }
   };
 
@@ -338,16 +376,46 @@ export default function Vendors() {
   };
 
   const openPriceHistory = async (vendor: any) => {
-    setPriceHistoryModal({ open: true, vendor, data: [], loading: true });
+    setPriceHistoryModal({
+      open: true,
+      vendor,
+      data: [],
+      loading: true,
+      error: null,
+    });
     try {
       const data = await dispatch(
         vendorsApi.endpoints.getVendorPricingHistory.initiate(vendor.id),
       ).unwrap();
-      setPriceHistoryModal({ open: true, vendor, data, loading: false });
-    } catch {
-      setPriceHistoryModal({ open: true, vendor, data: [], loading: false });
+      setPriceHistoryModal({
+        open: true,
+        vendor,
+        data,
+        loading: false,
+        error: null,
+      });
+    } catch (error) {
+      // A failure is reported as a failure, with a retry, rather than as an
+      // empty list — "we could not load this" and "there is nothing here" are
+      // different answers and only one of them is worth acting on.
+      setPriceHistoryModal({
+        open: true,
+        vendor,
+        data: [],
+        loading: false,
+        error: errorMessage(error),
+      });
     }
   };
+
+  const closePriceHistory = () =>
+    setPriceHistoryModal({
+      open: false,
+      vendor: null,
+      data: [],
+      loading: false,
+      error: null,
+    });
 
   // Validation of the amount lives in PayInvoiceDialog, which will not submit
   // a figure that is empty, zero, negative or larger than what is owed. This
@@ -372,77 +440,87 @@ export default function Vendors() {
     (s, v) => s + (v.outstanding ?? 0),
     0,
   );
+  // The same predicate ran twice inline — once to decide whether the balances
+  // block appears and once to fill it. One list, so the two can never disagree.
+  const owing = outstanding.filter((v) => v.outstanding > 0);
   const vendorTypes = Array.from(
     new Set(vendors.map((v) => v.vendorType).filter(Boolean)),
   ) as string[];
+
+  /**
+   * A vendor with no name is rare but real — a half-finished import, a row left
+   * behind by a failed save. `v.name.toLowerCase()` in the filter below threw on
+   * one and took the whole ledger down with it: no list, no balances, no way in.
+   * Every read of a vendor name goes through here.
+   */
+  const vendorName = (v: any): string => v?.name ?? "";
+
   const filtered = vendors.filter(
     (v) =>
-      (v.name.toLowerCase().includes(search.toLowerCase()) ||
+      (vendorName(v).toLowerCase().includes(search.toLowerCase()) ||
         (v.phone || "").includes(search)) &&
       (!typeFilter || v.vendorType === typeFilter),
   );
 
   const vendorPager = usePagination(filtered, 10);
   return (
-    <main className="min-h-screen bg-gray-50">
-      <div className="mx-auto flex w-full  flex-col gap-3">
-        {/* Header */}
-        <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
-          <div className="absolute -right-10 -top-10 h-24 w-24 rounded-full bg-red-100/50 blur-3xl" />
-          <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000] shadow-sm">
+    <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+      <div className="mx-auto flex w-full flex-col gap-2">
+        {/* HEADER */}
+        <div className="border border-gray-200 bg-white px-3 py-2.5">
+          <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#b10000]">
                 <TruckIcon className="h-4 w-4 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-black tracking-tight text-gray-900">
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
                   Vendor Management
                 </h1>
-                <p className="mt-0.5 text-[12px] text-gray-500">
+                <p className="text-[11px] leading-tight text-gray-500">
                   Manage suppliers, payments, and purchase invoices
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                {
-                  label: "Vendors",
-                  value: vendors.length,
-                  cls: "border-blue-100 bg-blue-50",
-                  val: "text-blue-700",
-                  icon_bg: "bg-blue-100",
-                  icon_cls: "text-blue-600",
-                },
-                {
-                  label: "Outstanding",
-                  value: `₹${totalOutstanding.toLocaleString("en-IN")}`,
-                  cls: "border-amber-100 bg-amber-50",
-                  val: "text-amber-700",
-                  icon_bg: "bg-amber-100",
-                  icon_cls: "text-amber-600",
-                },
-              ].map((k) => (
-                <div
-                  key={k.label}
-                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 shadow-sm ${k.cls}`}
-                >
-                  <div>
-                    <p
-                      className={`text-[8px] font-bold uppercase tracking-[0.12em] ${k.val} opacity-70`}
-                    >
-                      {k.label}
-                    </p>
-                    <p
-                      className={`text-[13px] font-black leading-none ${k.val}`}
-                    >
-                      {k.value}
-                    </p>
-                  </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Counts and money, not tinted chips — and not at 8px, which is
+                  below the size a figure anyone is meant to read can be. The
+                  Outstanding total lives here and nowhere else; the balances
+                  panel below lists who it is owed to, not the sum again. */}
+              <div className="flex items-center divide-x divide-gray-200 border border-gray-200">
+                <div className="px-2.5 py-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                    Vendors
+                  </p>
+                  <p className="text-[13px] font-bold leading-tight tabular-nums text-gray-900">
+                    {vendors.length}
+                  </p>
                 </div>
-              ))}
+                <div className="px-2.5 py-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                    Outstanding
+                  </p>
+                  {outstandingFailed ? (
+                    <p
+                      className="text-[13px] font-bold leading-tight text-gray-400"
+                      title="Balances could not be loaded"
+                    >
+                      —
+                    </p>
+                  ) : (
+                    <p
+                      className={`text-[13px] font-bold leading-tight tabular-nums ${
+                        totalOutstanding > 0 ? "text-amber-700" : "text-gray-900"
+                      }`}
+                    >
+                      ₹{totalOutstanding.toLocaleString("en-IN")}
+                    </p>
+                  )}
+                </div>
+              </div>
               <button
                 onClick={() => openVendorModal()}
-                className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[11px] font-bold text-white shadow-sm hover:bg-[#950000] transition"
+                className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#950000]"
               >
                 <PlusIcon className="h-3.5 w-3.5" /> Add Vendor
               </button>
@@ -450,70 +528,89 @@ export default function Vendors() {
           </div>
         </div>
 
-        {/* Outstanding cards */}
-        {outstanding.filter((v) => v.outstanding > 0).length > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 shadow-sm">
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-700">
-              Outstanding Balances
+        {/* OUTSTANDING BALANCES — one panel of divided rows. This was an
+            amber-washed block of one bordered card per vendor, wrapping: the
+            more money a branch owed, the more of the screen it took, and the
+            tint said "warning" about a figure that is simply the ledger. */}
+        {/* Said plainly, not left to be inferred from a row of dashes. Without
+            it the page still looked complete — a vendor list with no balances
+            reads exactly like a vendor list with nothing owed. */}
+        {outstandingFailed && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border border-danger-200 bg-danger-50 px-3 py-1.5">
+            <p className="text-[11px] font-semibold text-danger-700">
+              Outstanding balances could not be loaded — the amounts below are not
+              shown rather than shown as zero.
             </p>
-            <div className="flex flex-wrap gap-2">
-              {outstanding
-                .filter((v) => v.outstanding > 0)
-                .map((v) => (
-                  <div
-                    key={v.id}
-                    className="flex items-center gap-2 rounded-xl border border-amber-200 bg-white px-3 py-2"
-                  >
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 text-[10px] font-black text-amber-700">
-                      {v.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-bold text-gray-900">
-                        {v.name}
-                      </p>
-                      <p className="text-[10px] text-red-600 font-semibold">
-                        ₹{Number(v.outstanding).toLocaleString("en-IN")} due
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => setPaymentModal({ open: true, vendor: v })}
-                      className="ml-1 rounded-lg bg-emerald-500 px-2 py-1 text-[9px] font-bold text-white"
-                    >
-                      Pay
-                    </button>
-                  </div>
-                ))}
-            </div>
+            <button
+              type="button"
+              onClick={() => refetchOutstanding()}
+              className="shrink-0 border border-danger-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-danger-700 transition hover:bg-danger-50"
+            >
+              Try again
+            </button>
           </div>
         )}
 
-        {/* Vendor table */}
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="border-b border-gray-100 px-5 py-3 flex items-center justify-between">
-            <div>
-              <h2 className="text-[17px] font-bold text-gray-900">Vendors</h2>
-              <p className="text-[11px] text-gray-500">
+        {owing.length > 0 && (
+          <Panel
+            title="Outstanding Balances"
+            icon={BanknotesIcon}
+            iconClass="text-amber-600"
+            trailing={<Tally>{owing.length} owing</Tally>}
+            bodyClass="divide-y divide-gray-100"
+          >
+            {owing.map((v) => (
+              <div key={v.id} className="flex items-center gap-2 px-3 py-1.5">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+                />
+                <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-gray-900">
+                  {vendorName(v) || "—"}
+                </span>
+                <span className="shrink-0 text-[12px] font-bold tabular-nums text-red-600">
+                  ₹{Number(v.outstanding).toLocaleString("en-IN")}
+                </span>
+                <button
+                  onClick={() => setPaymentModal({ open: true, vendor: v })}
+                  className="shrink-0 border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100"
+                >
+                  Pay
+                </button>
+              </div>
+            ))}
+          </Panel>
+        )}
+
+        {/* VENDOR LIST */}
+        <Panel
+          title="Vendors"
+          icon={TruckIcon}
+          trailing={
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 text-[11px] tabular-nums text-gray-500">
                 {filtered.length} suppliers
-              </p>
+              </span>
+              <div className="relative">
+                <MagnifyingGlassIcon className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                <input
+                  placeholder="Search vendors..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-7 w-56 rounded-xl border border-gray-200 bg-white pl-7 pr-2 text-[12px] outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
+                />
+              </div>
             </div>
-            <div className="relative">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
-              <input
-                placeholder="Search vendors..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-9 w-64 rounded-xl border border-gray-200 bg-white pl-8 pr-3 text-[12px] outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
-              />
-            </div>
-          </div>
+          }
+        >
           {vendorTypes.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-gray-100 bg-gray-50/50 px-5 py-2">
+            <div className="flex flex-wrap items-center gap-1 border-b border-gray-100 px-3 py-1.5">
               <span className="mr-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">
                 Type:
               </span>
               <button
                 onClick={() => setTypeFilter("")}
-                className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                className={`px-2.5 py-1 text-[10px] font-bold transition ${
                   !typeFilter
                     ? "bg-[#b10000] text-white"
                     : "border border-gray-200 bg-white text-gray-500 hover:bg-gray-100"
@@ -525,7 +622,7 @@ export default function Vendors() {
                 <button
                   key={t}
                   onClick={() => setTypeFilter(t)}
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                  className={`px-2.5 py-1 text-[10px] font-bold transition ${
                     typeFilter === t
                       ? "bg-[#b10000] text-white"
                       : "border border-gray-200 bg-white text-gray-500 hover:bg-gray-100"
@@ -546,19 +643,25 @@ export default function Vendors() {
               <table className="min-w-full text-[12px]">
                 <thead className="bg-gray-50 border-b border-gray-100">
                   <tr>
+                    {/* A money column is read by scanning its last digits, so
+                        Outstanding is right-aligned in the header as well as in
+                        the cell — an alignment that disagrees between the two
+                        is worse than no alignment at all. */}
                     {[
-                      "Vendor",
-                      "Phone",
-                      "Address",
-                      "Email",
-                      "Outstanding",
-                      "Actions",
+                      { label: "Vendor", right: false },
+                      { label: "Phone", right: false },
+                      { label: "Address", right: false },
+                      { label: "Email", right: false },
+                      { label: "Outstanding", right: true },
+                      { label: "Actions", right: false },
                     ].map((h) => (
                       <th
-                        key={h}
-                        className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400"
+                        key={h.label}
+                        className={`px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400 ${
+                          h.right ? "text-right" : "text-left"
+                        }`}
                       >
-                        {h}
+                        {h.label}
                       </th>
                     ))}
                   </tr>
@@ -572,104 +675,113 @@ export default function Vendors() {
                           key={v.id}
                           className="border-b border-gray-50 hover:bg-gray-50/60 transition"
                         >
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-1.5">
                             <div className="flex items-center gap-2">
-                              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#b10000] text-[10px] font-bold text-white">
-                                {v.name.charAt(0).toUpperCase()}
-                              </div>
-                              <div>
-                                <span className="font-semibold text-gray-900">
-                                  {v.name}
-                                </span>
-                                {v.vendorType && (
-                                  <div className="mt-0.5">
-                                    <StatusChip status="neutral">
-                                      {v.vendorType}
-                                    </StatusChip>
-                                  </div>
-                                )}
-                              </div>
+                              <span className="font-semibold text-gray-900">
+                                {vendorName(v) || "—"}
+                              </span>
+                              {v.vendorType && (
+                                <StatusChip status="neutral">
+                                  {v.vendorType}
+                                </StatusChip>
+                              )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-gray-600">
+                          <td className="px-3 py-1.5 tabular-nums text-gray-600">
                             {v.phone || "—"}
                           </td>
-                          <td className="px-4 py-3 text-gray-500 max-w-[200px] truncate">
+                          <td className="px-3 py-1.5 text-gray-500 max-w-[200px] truncate">
                             {v.address || "—"}
                           </td>
-                          <td className="px-4 py-3 text-gray-500">
+                          <td className="px-3 py-1.5 text-gray-500">
                             {v.email || "—"}
                           </td>
-                          <td className="px-4 py-3">
-                            {outs?.outstanding > 0 ? (
-                              <span className="inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                          {/* "Clear" is a claim about money, so it is only made
+                              when the balances actually loaded. With the query
+                              failed every row said Clear, which is a statement
+                              nobody could act on and everybody would believe. */}
+                          <td className="px-3 py-1.5 text-right">
+                            {outstandingFailed ? (
+                              <span
+                                className="text-gray-400"
+                                title="Balance could not be loaded"
+                              >
+                                —
+                              </span>
+                            ) : outs?.outstanding > 0 ? (
+                              <span className="font-bold tabular-nums text-red-600">
                                 ₹
                                 {Number(outs.outstanding).toLocaleString(
                                   "en-IN",
                                 )}
                               </span>
                             ) : (
-                              <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                              <span className="text-[11px] font-semibold text-emerald-600">
                                 Clear
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-1.5">
+                            {/* Seven tinted fills in one cell, repeated down
+                                the page, was the loudest thing on the screen.
+                                The tone now rides on the glyph, so the row
+                                still tells the actions apart without every
+                                vendor carrying a strip of coloured blocks. */}
                             <div className="flex items-center gap-1">
                               <button
                                 onClick={() => openDetailModal(v)}
                                 title="View details"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                                className={ACTION_BTN}
                               >
-                                <DocumentTextIcon className="h-3.5 w-3.5" />
+                                <DocumentTextIcon className="h-3.5 w-3.5 text-blue-600" />
                               </button>
                               <button
                                 onClick={() =>
                                   setInvoiceModal({ open: true, vendor: v })
                                 }
                                 title="Add invoice"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-violet-200 bg-violet-50 text-violet-600 hover:bg-violet-100"
+                                className={ACTION_BTN}
                               >
-                                <PlusIcon className="h-3.5 w-3.5" />
+                                <PlusIcon className="h-3.5 w-3.5 text-violet-600" />
                               </button>
                               <button
                                 onClick={() =>
                                   setPaymentModal({ open: true, vendor: v })
                                 }
                                 title="Record payment"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                                className={ACTION_BTN}
                               >
-                                <BanknotesIcon className="h-3.5 w-3.5" />
+                                <BanknotesIcon className="h-3.5 w-3.5 text-emerald-600" />
                               </button>
                               <button
                                 onClick={() =>
                                   setReorderModal({ open: true, vendor: v })
                                 }
                                 title="Reorder via WhatsApp/Email"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-teal-600 hover:bg-teal-100"
+                                className={ACTION_BTN}
                               >
-                                <ArrowPathIcon className="h-3.5 w-3.5" />
+                                <ArrowPathIcon className="h-3.5 w-3.5 text-teal-600" />
                               </button>
                               <button
                                 onClick={() => openPriceHistory(v)}
                                 title="Price history"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100"
+                                className={ACTION_BTN}
                               >
-                                <ChartBarIcon className="h-3.5 w-3.5" />
+                                <ChartBarIcon className="h-3.5 w-3.5 text-orange-600" />
                               </button>
                               <button
                                 onClick={() => openVendorModal(v)}
                                 title="Edit"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-100"
+                                className={ACTION_BTN}
                               >
-                                <PencilSquareIcon className="h-3.5 w-3.5" />
+                                <PencilSquareIcon className="h-3.5 w-3.5 text-gray-600" />
                               </button>
                               <button
                                 onClick={() => deleteVendor(v.id)}
                                 title="Delete"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                                className={ACTION_BTN}
                               >
-                                <TrashIcon className="h-3.5 w-3.5" />
+                                <TrashIcon className="h-3.5 w-3.5 text-red-600" />
                               </button>
                             </div>
                           </td>
@@ -680,7 +792,7 @@ export default function Vendors() {
                     <tr>
                       <td
                         colSpan={6}
-                        className="py-16 text-center text-[12px] text-gray-400"
+                        className="py-8 text-center text-[12px] text-gray-400"
                       >
                         {search
                           ? "No vendors match your search"
@@ -702,38 +814,35 @@ export default function Vendors() {
             />
             </>
           )}
-        </div>
+        </Panel>
 
-        {/* Vendor Performance */}
+        {/* VENDOR PERFORMANCE */}
         {performance.length > 0 && (
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="border-b border-gray-100 px-5 py-3">
-              <h2 className="text-[17px] font-bold text-gray-900">
-                Vendor Performance
-              </h2>
-              <p className="text-[11px] text-gray-500">
-                Purchase volume, overdue balances and ingredient price trend per
-                vendor
-              </p>
-            </div>
+          <Panel title="Vendor Performance" icon={ChartBarIcon}>
+            <p className="border-b border-gray-100 px-3 py-1.5 text-[11px] text-gray-500">
+              Purchase volume, overdue balances and ingredient price trend per
+              vendor
+            </p>
             <div className="overflow-x-auto">
               <MobileTableCards>
               <table className="min-w-full text-[12px]">
                 <thead className="bg-gray-50 border-b border-gray-100">
                   <tr>
                     {[
-                      "Vendor",
-                      "Total Purchases",
-                      "Invoices",
-                      "Overdue",
-                      "Price Trend",
-                      "Last Invoice",
+                      { label: "Vendor", right: false },
+                      { label: "Total Purchases", right: true },
+                      { label: "Invoices", right: true },
+                      { label: "Overdue", right: true },
+                      { label: "Price Trend", right: false },
+                      { label: "Last Invoice", right: false },
                     ].map((h) => (
                       <th
-                        key={h}
-                        className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400"
+                        key={h.label}
+                        className={`px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400 ${
+                          h.right ? "text-right" : "text-left"
+                        }`}
                       >
-                        {h}
+                        {h.label}
                       </th>
                     ))}
                   </tr>
@@ -746,46 +855,46 @@ export default function Vendors() {
                         key={p.id}
                         className="border-b border-gray-50 hover:bg-gray-50/60 transition"
                       >
-                        <td className="px-4 py-3 font-semibold text-gray-900">
+                        <td className="px-3 py-1.5 font-semibold text-gray-900">
                           {p.name}
                         </td>
-                        <td className="px-4 py-3 text-gray-700">
+                        <td className="px-3 py-1.5 text-right tabular-nums text-gray-700">
                           ₹
                           {Number(p.totalPurchaseValue).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-3 text-gray-600">
+                        <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
                           {p.invoiceCount}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-1.5 text-right">
                           {p.overdueAmount > 0 ? (
-                            <span className="inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                            <span className="font-bold tabular-nums text-red-600">
                               ₹{Number(p.overdueAmount).toLocaleString("en-IN")}{" "}
                               ({p.overdueInvoiceCount})
                             </span>
                           ) : (
-                            <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                            <span className="text-[11px] font-semibold text-emerald-600">
                               None
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-1.5">
                           {p.priceTrend === "RISING" ? (
-                            <span className="inline-flex rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-700">
+                            <span className="font-semibold tabular-nums text-orange-700">
                               ↑ Rising {p.avgPriceChangePct}%
                             </span>
                           ) : p.priceTrend === "FALLING" ? (
-                            <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            <span className="font-semibold tabular-nums text-emerald-700">
                               ↓ Falling {p.avgPriceChangePct}%
                             </span>
                           ) : p.priceTrend === "STABLE" ? (
-                            <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">
+                            <span className="font-semibold text-gray-600">
                               Stable
                             </span>
                           ) : (
                             <span className="text-gray-400">No data</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-gray-500">
+                        <td className="px-3 py-1.5 tabular-nums text-gray-500">
                           {p.lastInvoiceDate
                             ? new Date(p.lastInvoiceDate).toLocaleDateString(
                                 "en-IN",
@@ -803,26 +912,53 @@ export default function Vendors() {
               </table>
               </MobileTableCards>
             </div>
-          </div>
+          </Panel>
         )}
       </div>
 
+      {/*
+        THE MODALS
+
+        All five were a bare pair of divs: no role, no aria-modal, nothing
+        naming them, no Escape, and focus free to tab out into the list behind
+        the overlay. Headless UI's Dialog supplies all of that (role,
+        aria-modal, the aria-labelledby wired to <DialogTitle>, Escape, focus
+        trap, scroll lock) — the same treatment OperationsTab applies to its
+        SOP modal, and for the same reason.
+
+        No <DialogPanel>, in any of them. That is load-bearing, not an
+        oversight: Headless UI closes on a click outside the panel when one is
+        present, and with none it treats the whole dialog — backdrop included —
+        as inside. Three of these modals keep what was typed when a save fails,
+        deliberately (see handleSaveVendor and createInvoice), and a slip of
+        the mouse on the backdrop threw exactly that work away — including, in
+        the payment modal, an amount someone had just keyed in off a vendor
+        statement. Dismissing is now something you have to mean: Cancel, the
+        close button, or Escape.
+      */}
+
       {/* Vendor Add/Edit Modal */}
-      {vendorModal.open && (
+      <HeadlessDialog
+        open={vendorModal.open}
+        onClose={() => setVendorModal({ open: false, editing: null })}
+        className="relative z-50"
+      >
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[15px] font-black text-gray-900">
+          <div className={`max-w-sm ${MODAL_PANEL}`}>
+            <div className="flex items-center justify-between mb-2">
+              <DialogTitle className={MODAL_TITLE}>
                 {vendorModal.editing ? "Edit Vendor" : "Add Vendor"}
-              </h3>
+              </DialogTitle>
               <button
+                type="button"
                 onClick={() => setVendorModal({ open: false, editing: null })}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600"
               >
-                <XMarkIcon className="h-5 w-5" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-2">
               {[
                 {
                   label: "Vendor Name *",
@@ -843,63 +979,67 @@ export default function Vendors() {
                 },
               ].map(({ label, key, placeholder }) => (
                 <div key={key}>
-                  <label className="mb-1 block text-[11px] font-bold text-gray-600">
-                    {label}
-                  </label>
+                  <label className={MODAL_LABEL}>{label}</label>
                   <input
                     value={(vendorForm as any)[key]}
                     onChange={(e) =>
                       setVendorForm((f) => ({ ...f, [key]: e.target.value }))
                     }
                     placeholder={placeholder}
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
+                    className={MODAL_INPUT}
                   />
                 </div>
               ))}
             </div>
-            <div className="mt-5 flex gap-2">
+            <div className="mt-3 flex gap-2">
               <button
+                type="button"
                 onClick={() => setVendorModal({ open: false, editing: null })}
-                className="flex-1 rounded-xl border border-gray-200 py-2 text-[12px] font-semibold text-gray-600"
+                className="flex-1 rounded-xl border border-gray-200 py-1.5 text-[12px] font-semibold text-gray-600"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleSaveVendor}
                 disabled={!vendorForm.name.trim()}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#b10000] py-2 text-[12px] font-bold text-white disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#b10000] py-1.5 text-[12px] font-bold text-white disabled:opacity-40"
               >
                 <CheckIcon className="h-3.5 w-3.5" /> Save
               </button>
             </div>
           </div>
         </div>
-      )}
+      </HeadlessDialog>
 
       {/* Record Payment Modal */}
-      {paymentModal.open && (
+      <HeadlessDialog
+        open={paymentModal.open}
+        onClose={() => setPaymentModal({ open: false, vendor: null })}
+        className="relative z-50"
+      >
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[15px] font-black text-gray-900">
-                Record Payment
-              </h3>
+          <div className={`max-w-sm ${MODAL_PANEL}`}>
+            <div className="flex items-center justify-between mb-2">
+              <DialogTitle className={MODAL_TITLE}>Record Payment</DialogTitle>
               <button
+                type="button"
                 onClick={() => setPaymentModal({ open: false, vendor: null })}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600"
               >
-                <XMarkIcon className="h-5 w-5" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             </div>
-            <p className="mb-3 text-[12px] text-gray-500">
+            <p className="mb-2 text-[12px] text-gray-500">
               Paying to:{" "}
               <span className="font-bold text-gray-800">
                 {paymentModal.vendor?.name}
               </span>
             </p>
-            <div className="space-y-3">
+            <div className="space-y-2">
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-gray-600">
+                <label className={MODAL_LABEL}>
                   Amount (₹) <span className="text-danger-600">*</span>
                 </label>
                 <input
@@ -909,13 +1049,11 @@ export default function Vendors() {
                     setPaymentForm((f) => ({ ...f, amount: e.target.value }))
                   }
                   placeholder="0.00"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
+                  className={`${MODAL_INPUT} tabular-nums`}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-gray-600">
-                  Payment Method
-                </label>
+                <label className={MODAL_LABEL}>Payment Method</label>
                 <select
                   value={paymentForm.paymentMethod}
                   onChange={(e) =>
@@ -924,7 +1062,7 @@ export default function Vendors() {
                       paymentMethod: e.target.value,
                     }))
                   }
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] outline-none focus:border-red-400"
+                  className={MODAL_INPUT}
                 >
                   {["CASH", "BANK_TRANSFER", "CHEQUE", "UPI", "OTHER"].map(
                     (m) => (
@@ -934,9 +1072,7 @@ export default function Vendors() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-gray-600">
-                  Payment Date
-                </label>
+                <label className={MODAL_LABEL}>Payment Date</label>
                 <input
                   type="date"
                   value={paymentForm.paymentDate}
@@ -947,67 +1083,76 @@ export default function Vendors() {
                       paymentDate: clampToToday(e.target.value),
                     }))
                   }
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] outline-none focus:border-red-400"
+                  className={`${MODAL_INPUT} tabular-nums`}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-gray-600">
-                  Notes
-                </label>
+                <label className={MODAL_LABEL}>Notes</label>
                 <input
                   value={paymentForm.notes}
                   onChange={(e) =>
                     setPaymentForm((f) => ({ ...f, notes: e.target.value }))
                   }
                   placeholder="Optional notes"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] outline-none focus:border-red-400"
+                  className={MODAL_INPUT}
                 />
               </div>
             </div>
-            <div className="mt-5 flex gap-2">
+            <div className="mt-3 flex gap-2">
               <button
+                type="button"
                 onClick={() => setPaymentModal({ open: false, vendor: null })}
-                className="flex-1 rounded-xl border border-gray-200 py-2 text-[12px] font-semibold text-gray-600"
+                className="flex-1 rounded-xl border border-gray-200 py-1.5 text-[12px] font-semibold text-gray-600"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={recordPayment}
                 disabled={!paymentForm.amount}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2 text-[12px] font-bold text-white disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-1.5 text-[12px] font-bold text-white disabled:opacity-40"
               >
                 <BanknotesIcon className="h-3.5 w-3.5" /> Record
               </button>
             </div>
           </div>
         </div>
-      )}
+      </HeadlessDialog>
 
       {/* Create Invoice Modal */}
-      {invoiceModal.open && (
+      <HeadlessDialog
+        open={invoiceModal.open}
+        onClose={() => {
+          setInvoiceModal({ open: false, vendor: null });
+          setInvoiceFile(null);
+        }}
+        className="relative z-50"
+      >
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[15px] font-black text-gray-900">
+          <div className={`max-w-sm ${MODAL_PANEL}`}>
+            <div className="flex items-center justify-between mb-2">
+              <DialogTitle className={MODAL_TITLE}>
                 Add Purchase Invoice
-              </h3>
+              </DialogTitle>
               <button
+                type="button"
                 onClick={() => {
                   setInvoiceModal({ open: false, vendor: null });
                   setInvoiceFile(null);
                 }}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600"
               >
-                <XMarkIcon className="h-5 w-5" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             </div>
-            <p className="mb-3 text-[12px] text-gray-500">
+            <p className="mb-2 text-[12px] text-gray-500">
               Vendor:{" "}
               <span className="font-bold text-gray-800">
                 {invoiceModal.vendor?.name}
               </span>
             </p>
-            <div className="space-y-3">
+            <div className="space-y-2">
               {[
                 {
                   label: "Invoice Number",
@@ -1041,9 +1186,7 @@ export default function Vendors() {
                 },
               ].map(({ label, key, placeholder, type }) => (
                 <div key={key}>
-                  <label className="mb-1 block text-[11px] font-bold text-gray-600">
-                    {label}
-                  </label>
+                  <label className={MODAL_LABEL}>{label}</label>
                   <input
                     type={type}
                     value={(invoiceForm as any)[key]}
@@ -1051,12 +1194,14 @@ export default function Vendors() {
                       setInvoiceForm((f) => ({ ...f, [key]: e.target.value }))
                     }
                     placeholder={placeholder}
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[12px] outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
+                    className={`${MODAL_INPUT} ${
+                      type === "text" ? "" : "tabular-nums"
+                    }`}
                   />
                 </div>
               ))}
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-gray-600">
+                <label className={MODAL_LABEL}>
                   Attach e-bill (image or PDF)
                 </label>
                 <input
@@ -1065,7 +1210,7 @@ export default function Vendors() {
                   onChange={(e) =>
                     setInvoiceFile(e.target.files?.[0] || null)
                   }
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] outline-none file:mr-2 file:rounded-lg file:border-0 file:bg-violet-100 file:px-2 file:py-1 file:text-[10px] file:font-bold file:text-violet-700"
+                  className="h-7 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-[11px] outline-none file:mr-2 file:rounded-lg file:border-0 file:bg-violet-100 file:px-2 file:py-0.5 file:text-[10px] file:font-bold file:text-violet-700"
                 />
                 {invoiceFile && (
                   <p className="mt-1 text-[10px] text-gray-500">
@@ -1074,37 +1219,58 @@ export default function Vendors() {
                 )}
               </div>
             </div>
-            <div className="mt-5 flex gap-2">
+            <div className="mt-3 flex gap-2">
               <button
+                type="button"
                 onClick={() => {
                   setInvoiceModal({ open: false, vendor: null });
                   setInvoiceFile(null);
                 }}
-                className="flex-1 rounded-xl border border-gray-200 py-2 text-[12px] font-semibold text-gray-600"
+                className="flex-1 rounded-xl border border-gray-200 py-1.5 text-[12px] font-semibold text-gray-600"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={createInvoice}
                 disabled={!invoiceForm.totalAmount}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-500 py-2 text-[12px] font-bold text-white disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-500 py-1.5 text-[12px] font-bold text-white disabled:opacity-40"
               >
                 <DocumentTextIcon className="h-3.5 w-3.5" /> Save
               </button>
             </div>
           </div>
         </div>
-      )}
+      </HeadlessDialog>
 
       {/* Vendor Detail Modal */}
-      {detailModal.open && (
+      <HeadlessDialog
+        open={detailModal.open}
+        onClose={() => {
+          // PayInvoiceDialog renders inside this one (see below) and is not
+          // itself a Headless dialog, so an Escape pressed while it is open
+          // would otherwise close *this* modal out from under a half-entered
+          // payment amount. Nothing dismisses the ledger while money is being
+          // keyed into it.
+          if (payModal.open) return;
+          setDetailModal({
+            open: false,
+            vendor: null,
+            payments: [],
+            invoices: [],
+            ingredients: [],
+          });
+        }}
+        className="relative z-50"
+      >
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[15px] font-black text-gray-900">
+          <div className={`max-w-2xl ${MODAL_PANEL}`}>
+            <div className="flex items-center justify-between mb-2">
+              <DialogTitle className={MODAL_TITLE}>
                 {detailModal.vendor?.name}
-              </h3>
+              </DialogTitle>
               <button
+                type="button"
                 onClick={() =>
                   setDetailModal({
                     open: false,
@@ -1114,159 +1280,148 @@ export default function Vendors() {
                     ingredients: [],
                   })
                 }
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600"
               >
-                <XMarkIcon className="h-5 w-5" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-2">
               {/* Payments */}
-              <div>
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
-                  Payments
-                </p>
+              <Panel
+                title="Payments"
+                bodyClass="divide-y divide-gray-100"
+                trailing={<Tally>{detailModal.payments.length}</Tally>}
+              >
                 {detailModal.payments.length === 0 ? (
-                  <p className="text-[11px] text-gray-400">
-                    No payments recorded
-                  </p>
+                  <EmptyState title="No payments recorded" />
                 ) : (
-                  <div className="space-y-1.5">
-                    {detailModal.payments.map((p) => (
-                      <div
-                        key={p.id}
-                        className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2"
-                      >
-                        <div className="flex justify-between">
-                          <span className="text-[11px] font-bold text-emerald-600">
-                            ₹{Number(p.amount).toLocaleString("en-IN")}
-                          </span>
-                          <span className="text-[10px] text-gray-400">
-                            {new Date(p.paymentDate).toLocaleDateString(
-                              "en-IN",
-                            )}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-gray-500">
-                          {p.paymentMethod} {p.notes ? `· ${p.notes}` : ""}
-                        </p>
+                  detailModal.payments.map((p) => (
+                    <div key={p.id} className="px-3 py-1.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[11px] font-bold tabular-nums text-emerald-600">
+                          ₹{Number(p.amount).toLocaleString("en-IN")}
+                        </span>
+                        <span className="text-[10px] tabular-nums text-gray-400">
+                          {new Date(p.paymentDate).toLocaleDateString("en-IN")}
+                        </span>
                       </div>
-                    ))}
-                  </div>
+                      <p className="text-[10px] text-gray-500">
+                        {p.paymentMethod} {p.notes ? `· ${p.notes}` : ""}
+                      </p>
+                    </div>
+                  ))
                 )}
-              </div>
+              </Panel>
               {/* Invoices */}
-              <div>
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
-                  Invoices
-                </p>
+              <Panel
+                title="Invoices"
+                bodyClass="divide-y divide-gray-100"
+                trailing={<Tally>{detailModal.invoices.length}</Tally>}
+              >
                 {detailModal.invoices.length === 0 ? (
-                  <p className="text-[11px] text-gray-400">
-                    No invoices recorded
-                  </p>
+                  <EmptyState title="No invoices recorded" />
                 ) : (
-                  <div className="space-y-1.5">
-                    {detailModal.invoices.map((i) => (
-                      <div
-                        key={i.id}
-                        className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-gray-800">
-                            {i.invoiceNumber || `INV-${i.id}`}
-                          </span>
-                          <span
-                            className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${i.status === "PAID" ? "bg-emerald-100 text-emerald-700" : i.status === "PARTIAL" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}`}
+                  detailModal.invoices.map((i) => (
+                    <div key={i.id} className="px-3 py-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-gray-800">
+                          {i.invoiceNumber || `INV-${i.id}`}
+                        </span>
+                        {/* The status is the signal here, so it keeps its
+                            colour — as a word, not as a filled block. */}
+                        <span
+                          className={`text-[10px] font-bold ${i.status === "PAID" ? "text-emerald-700" : i.status === "PARTIAL" ? "text-amber-700" : "text-red-700"}`}
+                        >
+                          {i.status}
+                        </span>
+                      </div>
+                      <div className="flex justify-between mt-0.5">
+                        <span className="text-[10px] tabular-nums text-gray-500">
+                          ₹{Number(i.totalAmount).toLocaleString("en-IN")} ·
+                          Paid ₹{Number(i.paidAmount).toLocaleString("en-IN")}
+                        </span>
+                        {i.status !== "PAID" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPayModal({
+                                open: true,
+                                invoiceId: i.id,
+                                remaining: i.totalAmount - i.paidAmount,
+                              })
+                            }
+                            className="text-[10px] font-bold text-emerald-600 underline"
                           >
-                            {i.status}
-                          </span>
-                        </div>
-                        <div className="flex justify-between mt-0.5">
-                          <span className="text-[10px] text-gray-500">
-                            ₹{Number(i.totalAmount).toLocaleString("en-IN")} ·
-                            Paid ₹{Number(i.paidAmount).toLocaleString("en-IN")}
-                          </span>
-                          {i.status !== "PAID" && (
-                            <button
-                              onClick={() =>
-                                setPayModal({
-                                  open: true,
-                                  invoiceId: i.id,
-                                  remaining: i.totalAmount - i.paidAmount,
-                                })
-                              }
-                              className="text-[9px] font-bold text-emerald-600 underline"
-                            >
-                              Pay
-                            </button>
-                          )}
-                        </div>
-                        {i.documentUrl && (
-                          <a
-                            href={resolveDocumentUrl(i.documentUrl) ?? undefined}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-violet-600 underline"
-                          >
-                            <PaperClipIcon className="h-3 w-3" /> View e-bill
-                          </a>
+                            Pay
+                          </button>
                         )}
                       </div>
-                    ))}
-                  </div>
+                      {i.documentUrl && (
+                        <a
+                          href={resolveDocumentUrl(i.documentUrl) ?? undefined}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-violet-600 underline"
+                        >
+                          <PaperClipIcon className="h-3 w-3" /> View e-bill
+                        </a>
+                      )}
+                    </div>
+                  ))
                 )}
-              </div>
+              </Panel>
             </div>
 
             {/* Ingredients Supplied */}
-            <div className="mt-4">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
-                Ingredients Supplied
-              </p>
+            <Panel title="Ingredients Supplied" className="mt-2">
               {detailModal.ingredients.length === 0 ? (
-                <p className="text-[11px] text-gray-400">
-                  No ingredients linked to this vendor yet — assign this vendor
-                  to ingredients from Menu Management → Ingredients
-                </p>
+                <EmptyState title="No ingredients linked to this vendor yet — assign this vendor to ingredients from Menu Management → Ingredients" />
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-gray-100">
+                <div className="overflow-x-auto">
                   <MobileTableCards>
                   <table className="min-w-full text-[11px]">
                     <thead className="bg-gray-50">
                       <tr>
                         {[
-                          "Ingredient",
-                          "Category",
-                          "Unit",
-                          "Purchase Price",
-                          "Price/Unit",
+                          { label: "Ingredient", right: false },
+                          { label: "Category", right: false },
+                          { label: "Unit", right: false },
+                          { label: "Purchase Price", right: true },
+                          { label: "Price/Unit", right: true },
                         ].map((h) => (
                           <th
-                            key={h}
-                            className="px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
+                            key={h.label}
+                            className={`px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-gray-400 ${
+                              h.right ? "text-right" : "text-left"
+                            }`}
                           >
-                            {h}
+                            {h.label}
                           </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {detailModal.ingredients.map((ing: any) => (
-                        <tr key={ing.id} className="border-t border-gray-100">
-                          <td className="px-3 py-2 font-semibold text-gray-900">
+                      {detailModal.ingredients.map((ing: any, idx: number) => (
+                        // Composite key: the same ingredient id can appear more
+                        // than once in a vendor's supply list (one row per
+                        // branch/purchase), so id alone collided.
+                        <tr key={`${ing.id}-${idx}`} className="border-t border-gray-100">
+                          <td className="px-3 py-1.5 font-semibold text-gray-900">
                             {ing.name}
                           </td>
-                          <td className="px-3 py-2 text-gray-500">
+                          <td className="px-3 py-1.5 text-gray-500">
                             {ing.category}
                           </td>
-                          <td className="px-3 py-2 text-gray-500">
+                          <td className="px-3 py-1.5 text-gray-500">
                             {ing.unit || "—"}
                           </td>
-                          <td className="px-3 py-2 text-gray-700">
+                          <td className="px-3 py-1.5 text-right tabular-nums text-gray-700">
                             {ing.purchasePrice != null
                               ? `₹${ing.purchasePrice}`
                               : "—"}
                           </td>
-                          <td className="px-3 py-2 text-gray-700">
+                          <td className="px-3 py-1.5 text-right tabular-nums text-gray-700">
                             {ing.pricePerUnit != null
                               ? `₹${ing.pricePerUnit}`
                               : "—"}
@@ -1278,10 +1433,29 @@ export default function Vendors() {
                   </MobileTableCards>
                 </div>
               )}
-            </div>
+            </Panel>
+
+            {/*
+              PayInvoiceDialog lives inside the detail dialog, not beside it.
+
+              Headless UI marks everything outside an open dialog inert and
+              traps focus within it, so a plain overlay rendered as a sibling
+              would have been unclickable and unfocusable — on the one control
+              on this screen that records money against an invoice. It can only
+              be opened from the invoice list above in any case.
+            */}
+            <PayInvoiceDialog
+              open={payModal.open}
+              remaining={payModal.remaining}
+              submitting={payingInvoice}
+              onClose={() =>
+                setPayModal({ open: false, invoiceId: null, remaining: 0 })
+              }
+              onSubmit={payInvoice}
+            />
           </div>
         </div>
-      )}
+      </HeadlessDialog>
 
       {/* Reorder Modal */}
       <ReorderDialog
@@ -1292,52 +1466,69 @@ export default function Vendors() {
       />
 
       {/* Price History Modal */}
-      {priceHistoryModal.open && (
+      <HeadlessDialog
+        open={priceHistoryModal.open}
+        onClose={closePriceHistory}
+        className="relative z-50"
+      >
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[15px] font-black text-gray-900">
+          <div className={`max-w-2xl ${MODAL_PANEL}`}>
+            <div className="flex items-center justify-between mb-2">
+              <DialogTitle className={MODAL_TITLE}>
                 Price History — {priceHistoryModal.vendor?.name}
-              </h3>
+              </DialogTitle>
               <button
-                onClick={() =>
-                  setPriceHistoryModal({
-                    open: false,
-                    vendor: null,
-                    data: [],
-                    loading: false,
-                  })
-                }
+                type="button"
+                onClick={closePriceHistory}
+                aria-label="Close"
                 className="text-gray-400 hover:text-gray-600"
               >
-                <XMarkIcon className="h-5 w-5" />
+                <XMarkIcon className="h-4 w-4" />
               </button>
             </div>
             {priceHistoryModal.loading ? (
-              <div className="flex h-40 items-center justify-center">
+              <div className="flex h-24 items-center justify-center">
                 <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-red-500" />
+              </div>
+            ) : priceHistoryModal.error ? (
+              /* Not "no price history": the request failed, which says nothing
+                 about this vendor's prices. Offering the retry here is the
+                 point — the old empty list gave nothing to retry. */
+              <div className="border border-red-200 bg-red-50 px-3 py-2">
+                <p className="text-[11px] font-semibold text-red-700">
+                  Could not load price history. {priceHistoryModal.error}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openPriceHistory(priceHistoryModal.vendor)}
+                  className="mt-1 border border-red-200 bg-white px-2 py-0.5 text-[10px] font-bold text-red-700 hover:bg-red-100"
+                >
+                  Try again
+                </button>
               </div>
             ) : priceHistoryModal.data.length === 0 ? (
               <p className="text-[11px] text-gray-400">
                 No price history recorded for this vendor's ingredients yet.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-gray-100">
+              <div className="overflow-x-auto border border-gray-200">
                 <MobileTableCards>
                 <table className="min-w-full text-[12px]">
                   <thead className="bg-gray-50">
                     <tr>
                       {[
-                        "Ingredient",
-                        "Current Price",
-                        "Previous Price",
-                        "Change",
+                        { label: "Ingredient", right: false },
+                        { label: "Current Price", right: true },
+                        { label: "Previous Price", right: true },
+                        { label: "Change", right: true },
                       ].map((h) => (
                         <th
-                          key={h}
-                          className="px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
+                          key={h.label}
+                          className={`px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-gray-400 ${
+                            h.right ? "text-right" : "text-left"
+                          }`}
                         >
-                          {h}
+                          {h.label}
                         </th>
                       ))}
                     </tr>
@@ -1348,21 +1539,21 @@ export default function Vendors() {
                         key={row.ingredientId}
                         className="border-t border-gray-100"
                       >
-                        <td className="px-3 py-2 font-semibold text-gray-900">
+                        <td className="px-3 py-1.5 font-semibold text-gray-900">
                           {row.ingredientName}
                         </td>
-                        <td className="px-3 py-2 text-gray-700">
+                        <td className="px-3 py-1.5 text-right tabular-nums text-gray-700">
                           ₹{Number(row.currentPrice).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-3 py-2 text-gray-500">
+                        <td className="px-3 py-1.5 text-right tabular-nums text-gray-500">
                           {row.previousPrice != null
                             ? `₹${Number(row.previousPrice).toLocaleString("en-IN")}`
                             : "—"}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-1.5 text-right">
                           {row.changePercent != null ? (
                             <span
-                              className={`font-bold ${
+                              className={`font-bold tabular-nums ${
                                 row.changePercent > 0
                                   ? "text-red-600"
                                   : row.changePercent < 0
@@ -1390,15 +1581,7 @@ export default function Vendors() {
             )}
           </div>
         </div>
-      )}
-
-      <PayInvoiceDialog
-        open={payModal.open}
-        remaining={payModal.remaining}
-        submitting={payingInvoice}
-        onClose={() => setPayModal({ open: false, invoiceId: null, remaining: 0 })}
-        onSubmit={payInvoice}
-      />
+      </HeadlessDialog>
     </main>
   );
 }

@@ -86,8 +86,10 @@ describe("DiscountCodesTab", () => {
     renderTab();
     await screen.findAllByText("SAVE10");
 
-    // The toggle is the only checkbox-ish control on the row.
-    const toggle = screen.getAllByRole("button").find((b) => b.className.includes("rounded-full"));
+    // Selected by its accessible name, not by a styling class — the class this
+    // used to look for (`rounded-full`) was removed when the app went square,
+    // which broke the test without anything about the behaviour changing.
+    const toggle = screen.getAllByRole("button", { name: /^(Active|Inactive)$/ })[0];
     expect(toggle).toBeDefined();
     await user.click(toggle!);
 
@@ -102,7 +104,7 @@ describe("DiscountCodesTab", () => {
     renderTab();
     await screen.findAllByText("SAVE10");
 
-    const toggle = screen.getAllByRole("button").find((b) => b.className.includes("rounded-full"));
+    const toggle = screen.getAllByRole("button", { name: /^(Active|Inactive)$/ })[0];
     await user.click(toggle!);
 
     await waitFor(() =>

@@ -30,10 +30,10 @@ export default function DashboardPreviewSection() {
 
   return (
     <div className="mx-auto mt-32 max-w-7xl sm:mt-40 sm:px-6 lg:px-8">
-      <div className="relative isolate overflow-hidden rounded-[32px] bg-[#b10000] px-6 py-20 shadow-2xl sm:px-10 sm:py-24 lg:px-16 lg:py-24">
+      <div className="relative isolate overflow-hidden bg-[#b10000] px-6 py-20 shadow-2xl sm:px-10 sm:py-24 lg:px-16 lg:py-24">
         <div className="mx-auto grid max-w-2xl grid-cols-1 gap-x-12 gap-y-16 lg:mx-0 lg:max-w-none lg:grid-cols-2 lg:items-center">
           <div className="lg:max-w-xl">
-            <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-4 py-1 text-sm font-medium text-white backdrop-blur-sm">
+            <div className="inline-flex items-center border border-white/20 bg-white/10 px-4 py-1 text-sm font-medium text-white backdrop-blur-sm">
               The owner dashboard
             </div>
 

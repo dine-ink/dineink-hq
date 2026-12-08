@@ -2,9 +2,9 @@
  * What the guide remembers between visits, kept in localStorage per user.
  *
  * Only the things the server cannot tell us live here: whether the welcome
- * tour has been seen, whether the person hid the guide, which quests have
+ * tour has been seen, whether the person hid the guide, which tasks have
  * already been celebrated (so a toast fires once, not on every load), and which
- * reporting pages have been visited. Quest completion itself is never stored —
+ * reporting pages have been visited. Task completion itself is never stored —
  * it is re-derived from live data each time, so it can never drift from what
  * the account actually contains.
  *
@@ -18,15 +18,17 @@ export interface OnboardingState {
   welcomed: boolean;
   /** The person hid the guide. The launcher and dashboard card stay away. */
   hidden: boolean;
-  /** Quest ids whose completion toast has fired. */
+  /** Task ids whose completion toast has fired. */
   celebrated: string[];
-  /** Level ids whose level-up toast has fired. */
-  celebratedLevels: number[];
-  /** Visit-quest ids whose page has been opened. */
+  /** Chapter ids whose chapter-up toast has fired. */
+  celebratedChapters: number[];
+  /** Visit-task ids whose page has been opened. */
   visited: string[];
+  /** Lesson-task ids whose question was answered correctly. */
+  learned: string[];
   /**
    * Set after the first load on which every signal resolved. Until then,
-   * quests that are already complete are recorded silently rather than
+   * tasks that are already complete are recorded silently rather than
    * celebrated — an account that has been live for months should not get
    * fifteen toasts the day this feature ships.
    */
@@ -37,8 +39,9 @@ export const DEFAULT_ONBOARDING_STATE: OnboardingState = {
   welcomed: false,
   hidden: false,
   celebrated: [],
-  celebratedLevels: [],
+  celebratedChapters: [],
   visited: [],
+  learned: [],
   seeded: false,
 };
 
@@ -63,8 +66,11 @@ export function readOnboardingState(userId: number | string | null | undefined):
       welcomed: parsed.welcomed === true,
       hidden: parsed.hidden === true,
       celebrated: asStringArray(parsed.celebrated),
-      celebratedLevels: asNumberArray(parsed.celebratedLevels),
+      // `celebratedLevels` is the name this field had before the guide's
+      // vocabulary changed; records written under it still count.
+      celebratedChapters: asNumberArray(parsed.celebratedChapters ?? parsed.celebratedLevels),
       visited: asStringArray(parsed.visited),
+      learned: asStringArray(parsed.learned),
       seeded: parsed.seeded === true,
     };
   } catch {

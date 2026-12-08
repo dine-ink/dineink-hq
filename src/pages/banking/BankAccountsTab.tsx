@@ -22,8 +22,7 @@ import {
 import { PencilIcon, TrashIcon, PlusIcon } from "@heroicons/react/24/outline";
 import type { BankAccount } from "./types";
 import { notify } from "@/utils/notify";
-
-const API_URL = import.meta.env.VITE_API_URL;
+import { Panel } from "@/components/common/dashboardUi";
 
 const emptyForm = {
   accountHolderName: "",
@@ -147,27 +146,32 @@ export default function BankAccountsTab() {
   ];
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[11px] text-gray-400">
-          This is a records/reference list your team maintains for payouts and reconciliation notes — it is not a live
-          connection to your bank and does not move money or read real balances.
+    <div className="flex flex-col gap-2">
+      <Panel
+        title="Saved accounts"
+        trailing={
+          <Button size="sm" leftIcon={<PlusIcon className="h-4 w-4" />} onClick={openAdd} className="shrink-0">
+            Add Account
+          </Button>
+        }
+      >
+        <DataTable
+          columns={columns}
+          rows={accounts}
+          rowKey={(r) => r.id}
+          loading={loading}
+          error={error}
+          onRetry={load}
+          emptyTitle="No bank accounts saved yet"
+          emptyDescription="Add the restaurant's bank account details to keep a reference record for payouts and reconciliation."
+        />
+        {/* The scope caveat belongs under the thing it qualifies, not above
+            the Add button where it was competing with it for the eye. */}
+        <p className="border-t border-gray-100 px-3 py-1.5 text-[10px] text-gray-400">
+          A records/reference list your team maintains for payouts and reconciliation notes — not a live connection to
+          your bank. It does not move money or read real balances.
         </p>
-        <Button size="sm" leftIcon={<PlusIcon className="h-4 w-4" />} onClick={openAdd} className="shrink-0">
-          Add Account
-        </Button>
-      </div>
-
-      <DataTable
-        columns={columns}
-        rows={accounts}
-        rowKey={(r) => r.id}
-        loading={loading}
-        error={error}
-        onRetry={load}
-        emptyTitle="No bank accounts saved yet"
-        emptyDescription="Add the restaurant's bank account details to keep a reference record for payouts and reconciliation."
-      />
+      </Panel>
 
       <Dialog
         open={dialog.isOpen}

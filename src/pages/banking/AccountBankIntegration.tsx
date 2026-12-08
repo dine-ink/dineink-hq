@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useTabParam } from "@/hooks/useTabParam";
 import { BuildingLibraryIcon } from "@heroicons/react/24/outline";
-import { useTabFromQuery } from "@/hooks/useTabFromQuery";
 import { PageContainer, PageHeader } from "@/design";
 import BankAccountsTab from "./BankAccountsTab";
 import UpiTab from "./UpiTab";
@@ -17,9 +16,7 @@ type Tab = (typeof TABS)[number];
 // payments. None of this is a live bank-feed or payment-gateway connection;
 // see the captions on each tab for exactly what is and isn't automated.
 export default function AccountBankIntegration() {
-  const [activeTab, setActiveTab] = useState<Tab>("Bank Accounts");
-  // The Getting Started guide links straight to the UPI tab.
-  useTabFromQuery(TABS, setActiveTab);
+  const [activeTab, setActiveTab] = useTabParam<Tab>(TABS, "Bank Accounts");
 
   return (
     <PageContainer>
@@ -32,7 +29,10 @@ export default function AccountBankIntegration() {
         }
       />
 
-      <div className="min-h-0 flex-1 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      {/* The tabs draw their own bordered panels, so this region is just the
+          scroll container — a white card wrapping cards was one border too
+          many, and its p-5 pushed every tab in from the page edge. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {activeTab === "Bank Accounts" && <BankAccountsTab />}
         {activeTab === "UPI" && <UpiTab />}
         {activeTab === "Transactions" && <TransactionsTab />}

@@ -10,8 +10,8 @@ export interface PageContainerProps {
 // shell by hand with slightly different gap/padding values.
 export function PageContainer({ children, className = "" }: PageContainerProps) {
   return (
-    <main className={`min-h-screen bg-surface-page ${className}`}>
-      <div className="mx-auto flex w-full flex-col gap-3">{children}</div>
+    <main className={`flex flex-col overflow-hidden bg-surface-page ${className}`}>
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">{children}</div>
     </main>
   );
 }

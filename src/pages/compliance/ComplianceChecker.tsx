@@ -9,6 +9,8 @@ import {
   useUpdateComplianceRecordMutation,
   useUploadComplianceDocumentMutation,
   type ComplianceRecord,
+  BUILT_IN_TYPES,
+  type BuiltInComplianceType,
   type ComplianceStatus,
   type ComplianceSummary,
   type ComplianceType,
@@ -25,15 +27,16 @@ import {
   ArrowUpTrayIcon,
   PaperClipIcon,
 } from "@heroicons/react/24/outline";
+import { Panel } from "@/components/common/dashboardUi";
 import {
   PageContainer,
   PageHeader,
   MetricCard,
   LoadingOverlay,
   EmptyState,
+  Alert,
   Card,
   SectionHeader,
-  StatusChip,
   Button,
   IconButton,
   Dialog,
@@ -43,7 +46,6 @@ import {
   Input,
   Select,
   Textarea,
-  type ChipStatus,
   type MetricStatus,
 } from "@/design";
 
@@ -53,10 +55,14 @@ const API_URL = import.meta.env.VITE_API_URL;
 // store/api/complianceApi — the same place the backend's own module boundary
 // puts them.
 
-const TYPE_META: Record<
-  ComplianceType,
-  { label: string; description: string; icon: typeof ShieldCheckIcon; dateLabel: "expiryDate" | "nextDueDate" }
-> = {
+interface TypeMeta {
+  label: string;
+  description: string;
+  icon: typeof ShieldCheckIcon;
+  dateLabel: "expiryDate" | "nextDueDate";
+}
+
+const BUILT_IN_META: Record<BuiltInComplianceType, TypeMeta> = {
   FSSAI: {
     label: "FSSAI License",
     description: "Food safety license — required to legally operate the branch",
@@ -83,13 +89,46 @@ const TYPE_META: Record<
   },
 };
 
-const TYPE_ORDER: ComplianceType[] = ["FSSAI", "FIRE_SAFETY", "PEST_CONTROL", "GST_FILING"];
+/**
+ * What a category looks like when the app has never heard of it.
+ *
+ * A custom category is just the string an owner typed, so its own name is the
+ * label and there is nothing else to know about it. Expiry-dated, because every
+ * built-in except GST filing is, and a licence someone adds by hand is far more
+ * likely to have an expiry than a recurring statutory due date — GST_FILING's
+ * rolling due date is computed on the server and cannot be conferred on a
+ * category the server does not know.
+ */
+const customMeta = (type: string): TypeMeta => ({
+  label: type,
+  description: "Added for this branch",
+  icon: DocumentTextIcon,
+  dateLabel: "expiryDate",
+});
 
-const STATUS_CHIP: Record<ComplianceStatus, ChipStatus> = {
-  VALID: "success",
-  EXPIRING_SOON: "warning",
-  EXPIRED: "danger",
-  DUE: "info",
+const isBuiltIn = (type: string): type is BuiltInComplianceType =>
+  Object.prototype.hasOwnProperty.call(BUILT_IN_META, type);
+
+const metaFor = (type: string): TypeMeta =>
+  isBuiltIn(type) ? BUILT_IN_META[type] : customMeta(type);
+
+/*
+ * Status as a dot plus coloured text. A filled chip on every row turned the
+ * four sections into blocks of colour, and on this page most rows are Valid —
+ * so the loudest thing on screen was the state that needs no attention.
+ */
+const STATUS_DOT: Record<ComplianceStatus, string> = {
+  VALID: "bg-emerald-600",
+  EXPIRING_SOON: "bg-amber-500",
+  EXPIRED: "bg-red-600",
+  DUE: "bg-blue-600",
+};
+
+const STATUS_TEXT: Record<ComplianceStatus, string> = {
+  VALID: "text-emerald-700",
+  EXPIRING_SOON: "text-amber-700",
+  EXPIRED: "text-red-600",
+  DUE: "text-blue-700",
 };
 
 const STATUS_LABEL: Record<ComplianceStatus, string> = {
@@ -101,15 +140,12 @@ const STATUS_LABEL: Record<ComplianceStatus, string> = {
 
 function formatDate(value: string | null) {
   if (!value) return "—";
-  try {
-    return new Date(value).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return "—";
-  }
+  // Guarded on the parse, not with a try/catch: `new Date("nonsense")` does not
+  // throw, and `toLocaleDateString` on it returns the literal string "Invalid
+  // Date". The catch that used to sit here could never fire.
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function toDateInputValue(value: string | null) {
@@ -165,31 +201,79 @@ export default function ComplianceChecker() {
   // one banner because they render in the same place and only one is ever
   // relevant at a time.
   const [writeError, setWriteError] = useState("");
+  const [notice, setNotice] = useState("");
   const error =
     writeError ||
     (recordsQuery.isError || summaryQuery.isError ? "Failed to load compliance data" : "");
   const setError = setWriteError;
 
-  const [formModal, setFormModal] = useState<{ open: boolean; editing: ComplianceRecord | null; type: ComplianceType }>({
-    open: false,
-    editing: null,
-    type: "FSSAI",
-  });
+  const [formModal, setFormModal] = useState<{
+    open: boolean;
+    editing: ComplianceRecord | null;
+    type: ComplianceType;
+    pickType: boolean;
+  }>({ open: false, editing: null, type: "FSSAI", pickType: false });
   const [form, setForm] = useState<RecordFormState>(blankForm("FSSAI"));
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
   const [deleteTarget, setDeleteTarget] = useState<ComplianceRecord | null>(null);
 
+  // The "+ New category…" branch of the type select.
+  const [creatingType, setCreatingType] = useState(false);
+  const [newTypeName, setNewTypeName] = useState("");
+
   const [renewingId, setRenewingId] = useState<number | null>(null);
   const [uploadingId, setUploadingId] = useState<number | null>(null);
   const fileInputs = useRef<Record<number, HTMLInputElement | null>>({});
   const recordsByType = (type: ComplianceType) => records.filter((r) => r.type === type);
 
+  /**
+   * The sections to draw: the four built-ins, then any other category this
+   * branch has recorded, in first-seen order.
+   *
+   * There is no category table. A category exists because a record carries its
+   * name — so creating one is creating the first record of it, and a category
+   * nobody uses stops appearing on its own. That also closes a gap predating
+   * custom types: the page drew a fixed four panels and filtered records into
+   * them, so a record of any other type was counted in the KPI tiles at the top
+   * and shown in no panel at all.
+   */
+  const customTypes: ComplianceType[] = Array.from(new Set(records.map((r) => r.type))).filter(
+    (t) => !isBuiltIn(t),
+  );
+  const visibleTypes: ComplianceType[] = [...BUILT_IN_TYPES, ...customTypes];
+
+  /**
+   * `pickType` marks the page-level entry, where no section chose the category
+   * — the dialog then titles itself generically rather than claiming to be
+   * adding the built-in that happens to be first in the list.
+   */
+  /** Adds a record to a category that already exists. The category is fixed. */
   const openAddModal = (type: ComplianceType) => {
     setForm(blankForm(type));
     setFormError("");
-    setFormModal({ open: true, editing: null, type });
+    setCreatingType(false);
+    setNewTypeName("");
+    setFormModal({ open: true, editing: null, type, pickType: false });
+  };
+
+  /**
+   * Creates a new category, and its first record in the same breath.
+   *
+   * The two are one action because a category is not stored anywhere on its
+   * own — it exists because a record carries its name (see `visibleTypes`). An
+   * empty category would have nowhere to live and would vanish on reload, so
+   * rather than offer a name field that silently forgets, this asks for the
+   * first licence at the same time. In practice that is the moment you have
+   * one: you make a category because a document arrived that needs filing.
+   */
+  const openNewCategoryModal = () => {
+    setForm(blankForm(""));
+    setFormError("");
+    setCreatingType(true);
+    setNewTypeName("");
+    setFormModal({ open: true, editing: null, type: "", pickType: true });
   };
 
   const openEditModal = (record: ComplianceRecord) => {
@@ -202,22 +286,54 @@ export default function ComplianceChecker() {
       notes: record.notes || "",
     });
     setFormError("");
-    setFormModal({ open: true, editing: record, type: record.type });
+    setCreatingType(false);
+    setNewTypeName("");
+    setFormModal({ open: true, editing: record, type: record.type, pickType: false });
   };
 
   const closeFormModal = () => {
     if (saving) return;
-    setFormModal({ open: false, editing: null, type: "FSSAI" });
+    setFormModal({ open: false, editing: null, type: "FSSAI", pickType: false });
   };
 
   const submitForm = async () => {
     if (!selectedBranch?.id) return;
+
+    /*
+     * Resolving the category when a new one is being typed.
+     *
+     * Matching case-insensitively against what already exists is the whole
+     * defence against a list that fills up with "Trade Licence", "Trade
+     * License" and "trade licence" as three separate sections — there is no
+     * category table to enforce uniqueness, so this is the only place it can
+     * happen. An exact match reuses the existing spelling rather than adding a
+     * near-duplicate.
+     */
+    let type = form.type;
+    if (creatingType) {
+      const name = newTypeName.trim();
+      if (!name) {
+        setFormError("Give the new category a name.");
+        return;
+      }
+      const existing = [...BUILT_IN_TYPES, ...customTypes].find(
+        (t) => t.toLowerCase() === name.toLowerCase() || metaFor(t).label.toLowerCase() === name.toLowerCase(),
+      );
+      if (existing) {
+        // Not an error — they asked for a category that is already there, so
+        // file it under the one that exists.
+        type = existing;
+      } else {
+        type = name;
+      }
+    }
+
     setFormError("");
     setSaving(true);
     try {
       const body = {
         branchId: selectedBranch.id,
-        type: form.type,
+        type,
         licenseNumber: form.licenseNumber.trim() || null,
         issueDate: form.issueDate || null,
         expiryDate: form.expiryDate || null,
@@ -232,7 +348,7 @@ export default function ComplianceChecker() {
       // No fetchAll(): the mutation invalidates both the record list and the
       // summary, and the counts at the top of the page are derived from exactly
       // the rows this just changed.
-      setFormModal({ open: false, editing: null, type: "FSSAI" });
+      setFormModal({ open: false, editing: null, type: "FSSAI", pickType: false });
     } catch (err) {
       setFormError(messageFrom(err, "Failed to save record"));
     } finally {
@@ -243,8 +359,21 @@ export default function ComplianceChecker() {
   const markRenewed = async (record: ComplianceRecord) => {
     setRenewingId(record.id);
     setError("");
+    setNotice("");
     try {
       await updateRecord({ id: record.id, lastRenewedDate: new Date().toISOString() }).unwrap();
+      /*
+       * Only a GST filing rolls itself forward — the server recomputes its next
+       * due date from the renewal. A licence or certificate is dated by whoever
+       * issued it, so recording the renewal cannot move `expiryDate`, and the
+       * row stays Expired with a "Last renewed: today" beside it. That reads as
+       * a button that did nothing, so it now says what is still outstanding.
+       */
+      if (metaFor(record.type).dateLabel === "expiryDate") {
+        setNotice(
+          `Renewal recorded for ${record.licenseNumber || metaFor(record.type).label}. Edit the record to set the new expiry date — the status will not change until you do.`,
+        );
+      }
     } catch (err) {
       setError(messageFrom(err, "Failed to record that renewal"));
     } finally {
@@ -307,68 +436,99 @@ export default function ComplianceChecker() {
       <PageHeader
         icon={<ShieldCheckIcon className="h-5 w-5 text-white" />}
         title="Compliance Checker"
-        subtitle="Track FSSAI license, fire safety certificate, pest control schedule, and GST filing due-dates for this branch"
+        subtitle="Track licences, certificates and filing due-dates for this branch"
+        actions={
+          selectedBranch?.id ? (
+            /*
+              One job per button. This one makes a category; a section's own
+              Add puts a record inside the category it belongs to. Creating a
+              category used to mean opening "Add" under FSSAI and changing a
+              dropdown, which is not a thing anyone would find.
+            */
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
+              onClick={openNewCategoryModal}
+            >
+              New Category
+            </Button>
+          ) : undefined
+        }
       />
 
-      {error && (
-        <div className="rounded-card border border-danger-200 bg-danger-50 px-4 py-2.5 text-[12px] text-danger-700">{error}</div>
+      {error && <Alert variant="danger">{error}</Alert>}
+      {notice && (
+        <Alert variant="info" onDismiss={() => setNotice("")}>
+          {notice}
+        </Alert>
       )}
 
       {!selectedBranch?.id ? (
         <EmptyState title="No branch selected" description="Select a branch to view its compliance status." />
       ) : (
         <>
-          {/* KPI row */}
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {/* KPI row.
+
+              `summary?.[k.key] ?? 0` read zero across all four whenever the
+              summary had not arrived or its query failed — on a compliance
+              screen, four zeros say "nothing expired, nothing due", which is
+              the most reassuring possible reading of no data at all. A count of
+              nought is only shown when the server actually sent one. */}
+          <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {kpis.map((k) => (
-              <MetricCard key={k.key} label={k.label} value={summary?.[k.key] ?? 0} status={k.status} />
+              <MetricCard
+                key={k.key}
+                label={k.label}
+                value={summary ? summary[k.key] : "—"}
+                sub={summary ? undefined : "not loaded"}
+                status={summary && summary[k.key] > 0 ? k.status : "neutral"}
+              />
             ))}
           </div>
 
           {/* One section per compliance type */}
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-            {TYPE_ORDER.map((type) => {
-              const meta = TYPE_META[type];
+          <div className="grid grid-cols-1 items-start gap-2 xl:grid-cols-2">
+            {visibleTypes.map((type) => {
+              const meta = metaFor(type);
               const typeRecords = recordsByType(type);
               return (
-                <Card key={type} noPadding>
-                  <SectionHeader
-                    title={
-                      <span className="flex items-center gap-2">
-                        <meta.icon className="h-4 w-4 text-gray-400" />
-                        {meta.label}
+                <Panel
+                  key={type}
+                  title={meta.label}
+                  icon={meta.icon}
+                  trailing={
+                    <div className="flex items-center gap-2">
+                      <span className="hidden text-[10px] text-gray-500 2xl:inline">
+                        {meta.description}
                       </span>
-                    }
-                    subtitle={meta.description}
-                    actions={
                       <Button size="sm" variant="outline" leftIcon={<PlusIcon className="h-3.5 w-3.5" />} onClick={() => openAddModal(type)}>
                         Add
                       </Button>
-                    }
-                  />
-                  <div className="divide-y divide-surface-border">
+                    </div>
+                  }
+                >
+                  <div className="divide-y divide-gray-100">
                     {typeRecords.length === 0 ? (
-                      <div className="px-4 py-6">
-                        <EmptyState
-                          icon={meta.icon}
-                          title="No record yet"
-                          description={`Add a ${meta.label.toLowerCase()} record to start tracking compliance.`}
-                          action={{ label: "Add", onClick: () => openAddModal(type) }}
-                        />
-                      </div>
+                      <p className="px-3 py-3 text-[11px] text-gray-400">
+                        No {meta.label.toLowerCase()} on file yet — use Add to start tracking it.
+                      </p>
                     ) : (
                       typeRecords.map((record) => {
                         const dateValue = meta.dateLabel === "nextDueDate" ? record.nextDueDate : record.expiryDate;
                         const docUrl = resolveDocumentUrl(record.documentUrl);
                         return (
-                          <div key={record.id} className="px-4 py-3">
+                          <div key={record.id} className="px-3 py-2">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <p className="text-[13px] font-bold text-gray-900">{record.licenseNumber || "No number on file"}</p>
-                                  <StatusChip status={STATUS_CHIP[record.status]}>{STATUS_LABEL[record.status]}</StatusChip>
+                                  <p className="text-[12px] font-bold text-gray-900">{record.licenseNumber || "No number on file"}</p>
+                                  <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${STATUS_TEXT[record.status]}`}>
+                                    <span className={`h-2 w-2 shrink-0 ${STATUS_DOT[record.status]}`} aria-hidden="true" />
+                                    {STATUS_LABEL[record.status]}
+                                  </span>
                                 </div>
-                                <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-gray-500">
+                                <div className="mt-0.5 flex flex-wrap gap-3 text-[11px] tabular-nums text-gray-500">
                                   <span>Issued: {formatDate(record.issueDate)}</span>
                                   <span>{meta.dateLabel === "nextDueDate" ? "Next Due" : "Expiry"}: {formatDate(dateValue)}</span>
                                   {record.lastRenewedDate && <span>Last renewed: {formatDate(record.lastRenewedDate)}</span>}
@@ -431,7 +591,7 @@ export default function ComplianceChecker() {
                       })
                     )}
                   </div>
-                </Card>
+                </Panel>
               );
             })}
           </div>
@@ -442,7 +602,13 @@ export default function ComplianceChecker() {
       <Dialog
         open={formModal.open}
         onClose={closeFormModal}
-        title={formModal.editing ? `Edit ${TYPE_META[formModal.type].label}` : `Add ${TYPE_META[formModal.type].label}`}
+        title={
+          formModal.editing
+            ? `Edit ${metaFor(formModal.type).label}`
+            : formModal.pickType
+              ? "New Category"
+              : `Add ${metaFor(formModal.type).label}`
+        }
         footer={
           <>
             <Button variant="outline" size="sm" onClick={closeFormModal} disabled={saving}>
@@ -457,19 +623,60 @@ export default function ComplianceChecker() {
         <div className="flex flex-col gap-4">
           {formError && <div className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-[11px] text-danger-700">{formError}</div>}
           <FormSection>
-            <FormField label="Compliance Type" required>
-              <Select
-                value={form.type}
-                disabled
-                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as ComplianceType }))}
+            {/*
+              Three states, because the three ways in mean different things:
+
+              - New Category — a name to type. There is no dropdown, because
+                picking an existing category is not what this button is for.
+              - Adding into a section — the category came with the button, so
+                it is shown and not editable.
+              - Editing — a record filed in the wrong place must be movable.
+                This select used to be `disabled` in every case, which made
+                that impossible.
+            */}
+            {creatingType ? (
+              <FormField
+                label="Category Name"
+                required
+                helperText="Becomes a new section on this page, with this record inside it."
               >
-                {TYPE_ORDER.map((t) => (
-                  <option key={t} value={t}>
-                    {TYPE_META[t].label}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
+                <Input
+                  value={newTypeName}
+                  onChange={(e) => setNewTypeName(e.target.value)}
+                  placeholder="e.g. Trade Licence"
+                  maxLength={40}
+                  autoFocus
+                />
+              </FormField>
+            ) : formModal.editing ? (
+              <FormField label="Compliance Type" required helperText="Moving this record files it under another category.">
+                <Select
+                  value={form.type}
+                  onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
+                >
+                  <optgroup label="Standard">
+                    {BUILT_IN_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {metaFor(t).label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {customTypes.length > 0 && (
+                    <optgroup label="Added by you">
+                      {customTypes.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </Select>
+              </FormField>
+            ) : (
+              <FormField label="Compliance Type">
+                <Input value={metaFor(form.type).label} disabled />
+              </FormField>
+            )}
             <FormField label="License / Certificate Number">
               <Input
                 value={form.licenseNumber}
@@ -481,7 +688,7 @@ export default function ComplianceChecker() {
               <FormField label="Issue Date">
                 <Input type="date" value={form.issueDate} onChange={(e) => setForm((f) => ({ ...f, issueDate: e.target.value }))} />
               </FormField>
-              {TYPE_META[form.type].dateLabel === "nextDueDate" ? (
+              {metaFor(form.type).dateLabel === "nextDueDate" ? (
                 <FormField label="Next Due Date">
                   <Input
                     type="date"
@@ -515,7 +722,7 @@ export default function ComplianceChecker() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
-        itemLabel={deleteTarget ? `this ${TYPE_META[deleteTarget.type].label.toLowerCase()} record` : "this record"}
+        itemLabel={deleteTarget ? `this ${metaFor(deleteTarget.type).label.toLowerCase()} record` : "this record"}
       />
     </PageContainer>
   );

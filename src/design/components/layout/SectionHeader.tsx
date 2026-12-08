@@ -13,10 +13,10 @@ export interface SectionHeaderProps {
 // the app. Use inside a <Card> or any bordered container.
 export function SectionHeader({ title, subtitle, actions, className = "" }: SectionHeaderProps) {
   return (
-    <div className={`flex items-center justify-between border-b border-surface-border px-4 py-3 ${className}`}>
+    <div className={`flex items-center justify-between gap-3 border-b border-surface-border bg-gray-50 px-3 py-2 ${className}`}>
       <div>
-        <h3 className="text-[15px] font-bold text-gray-900">{title}</h3>
-        {subtitle && <p className="mt-0.5 text-[11px] text-gray-500">{subtitle}</p>}
+        <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">{title}</h3>
+        {subtitle && <p className="text-[10px] normal-case text-gray-500">{subtitle}</p>}
       </div>
       {actions}
     </div>

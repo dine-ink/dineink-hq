@@ -106,9 +106,9 @@ export default function StockLifecycleTab() {
   )[0];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* Month / Year selector */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 border border-gray-200 bg-white px-2.5 py-2">
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">
             Period
@@ -119,7 +119,7 @@ export default function StockLifecycleTab() {
               onChange={(e) =>
                 setLifecycleMonth(Number(e.target.value))
               }
-              className="rounded-lg border border-gray-200 px-2 py-1.5 text-[12px] focus:outline-none focus:ring-1 focus:ring-[#b10000]"
+              className="border border-gray-200 px-2 py-1.5 text-[12px] focus:outline-none focus:ring-1 focus:ring-[#b10000]"
             >
               {months.map((m, i) => (
                 <option key={i} value={i + 1}>
@@ -132,7 +132,7 @@ export default function StockLifecycleTab() {
               onChange={(e) =>
                 setLifecycleYear(Number(e.target.value))
               }
-              className="rounded-lg border border-gray-200 px-2 py-1.5 text-[12px] focus:outline-none focus:ring-1 focus:ring-[#b10000]"
+              className="border border-gray-200 px-2 py-1.5 text-[12px] focus:outline-none focus:ring-1 focus:ring-[#b10000]"
             >
               {yearOptions.map((y) => (
                 <option key={y} value={y}>
@@ -154,11 +154,11 @@ export default function StockLifecycleTab() {
       </div>
 
       {lifecycleLoading ? (
-        <div className="rounded-xl border border-gray-200 bg-white py-12 text-center text-[12px] text-gray-400">
+        <div className="border border-gray-200 bg-white py-12 text-center text-[12px] text-gray-400">
           Loading lifecycle data…
         </div>
       ) : lifecycleData.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
+        <div className="border border-gray-200 bg-white p-8 text-center">
           <p className="text-[13px] font-semibold text-gray-600">
             No stock data for this period
           </p>
@@ -170,7 +170,7 @@ export default function StockLifecycleTab() {
       ) : (
         <>
           {/* KPI summary */}
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
             {[
               {
                 label: "Overall Wastage %",
@@ -201,13 +201,13 @@ export default function StockLifecycleTab() {
             ].map((k: any) => (
               <div
                 key={k.label}
-                className={`rounded-xl border p-4 ${k.color === "red" ? "border-red-100 bg-red-50/60" : k.color === "amber" ? "border-amber-100 bg-amber-50/60" : k.color === "purple" ? "border-purple-100 bg-purple-50/60" : "border-blue-100 bg-blue-50/60"}`}
+                className={`border p-4 ${k.color === "red" ? "border-gray-200 bg-white" : k.color === "amber" ? "border-gray-200 bg-white" : k.color === "purple" ? "border-gray-200 bg-white" : "border-gray-200 bg-white"}`}
               >
                 <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                   {k.label}
                 </p>
                 <p
-                  className={`mt-2 text-[20px] font-bold truncate ${k.color === "red" ? "text-red-700" : k.color === "amber" ? "text-amber-700" : k.color === "purple" ? "text-purple-700" : "text-blue-700"}`}
+                  className={`mt-1 text-[17px] font-bold leading-tight tabular-nums truncate ${k.color === "red" ? "text-red-700" : k.color === "amber" ? "text-amber-700" : k.color === "purple" ? "text-purple-700" : "text-blue-700"}`}
                 >
                   {k.value}
                 </p>
@@ -219,7 +219,7 @@ export default function StockLifecycleTab() {
           </div>
 
           {/* Formula legend */}
-          <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-[11px] text-gray-500">
+          <div className="border border-gray-100 bg-gray-50 px-3 py-2 text-[11px] text-gray-500">
             <span className="font-semibold text-gray-700">
               Wastage Formula:{" "}
             </span>
@@ -238,7 +238,7 @@ export default function StockLifecycleTab() {
           </div>
 
           {/* Wastage report view — weight / product / price */}
-          <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-2">
+          <div className="flex items-center gap-2 border border-gray-200 bg-white p-2">
             <span className="pl-2 text-[11px] font-bold uppercase tracking-wide text-gray-400">
               View by
             </span>
@@ -252,7 +252,7 @@ export default function StockLifecycleTab() {
               <button
                 key={v.key}
                 onClick={() => setWastageSortBy(v.key)}
-                className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition ${wastageSortBy === v.key ? "bg-[#b10000] text-white" : "text-gray-500 hover:bg-gray-50"}`}
+                className={`px-3 py-1.5 text-[12px] font-semibold transition ${wastageSortBy === v.key ? "bg-[#b10000] text-white" : "text-gray-500 hover:bg-gray-50"}`}
               >
                 {v.label}
               </button>
@@ -288,11 +288,11 @@ export default function StockLifecycleTab() {
               return (
                 <div
                   key={ing.ingredientId}
-                  className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+                  className="overflow-hidden border border-gray-200 bg-white"
                 >
                   {/* Header */}
                   <button
-                    className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-gray-50"
+                    className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-gray-50"
                     onClick={() => toggleIngredient(ing.ingredientId)}
                   >
                     <div className="flex-1 min-w-0">
@@ -330,7 +330,7 @@ export default function StockLifecycleTab() {
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-3 text-[11px]">
+                      <div className="mt-1 flex flex-wrap gap-2 text-[11px]">
                         <span className="text-gray-500">
                           Received:{" "}
                           <span className="font-semibold text-gray-700">
@@ -377,7 +377,7 @@ export default function StockLifecycleTab() {
                       </div>
                       {/* Progress bar: dishes (green) | wastage (red) | closing (blue) */}
                       {ing.available > 0 && (
-                        <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                        <div className="mt-2 flex h-2 w-full overflow-hidden bg-gray-100">
                           <div
                             className="bg-emerald-400"
                             style={{ width: `${dishPct}%` }}
@@ -403,9 +403,9 @@ export default function StockLifecycleTab() {
 
                   {/* Expanded detail */}
                   {expanded && (
-                    <div className="border-t border-gray-100 px-4 pb-4 pt-3 space-y-3 text-[12px]">
+                    <div className="border-t border-gray-100 px-4 pb-4 pt-3 space-y-2 text-[12px]">
                       {/* Step 1: Stock in */}
-                      <div className="rounded-lg bg-gray-50 p-3 space-y-1">
+                      <div className="bg-gray-50 p-3 space-y-1">
                         <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400 mb-2">
                           Total Stock Received
                         </p>
@@ -428,7 +428,7 @@ export default function StockLifecycleTab() {
                       </div>
 
                       {/* Step 2: Expected Consumption (dishes) */}
-                      <div className="rounded-lg bg-emerald-50 p-3">
+                      <div className="bg-emerald-50 p-3">
                         <div className="flex justify-between font-semibold text-emerald-800 mb-2">
                           <span>
                             Expected Consumption{" "}
@@ -474,7 +474,7 @@ export default function StockLifecycleTab() {
                       </div>
 
                       {/* Step 3: Closing stock */}
-                      <div className="rounded-lg bg-blue-50 p-3 flex justify-between font-semibold text-blue-800">
+                      <div className="bg-blue-50 p-3 flex justify-between font-semibold text-blue-800">
                         <span>
                           Closing Stock{" "}
                           <span className="text-[10px] font-normal text-blue-600">
@@ -489,14 +489,14 @@ export default function StockLifecycleTab() {
                           "wastage" box for a takeaway box or cleaning spray would be
                           misleading, not just uninteresting. */}
                       {ing.hasRecipeMapping === false ? (
-                        <div className="rounded-lg bg-gray-50 p-3 text-[11px] text-gray-500">
+                        <div className="bg-gray-50 p-3 text-[11px] text-gray-500">
                           Wastage % isn't calculated for this ingredient — it has no menu
                           item recipe to compare its consumption against. Its stock is
                           still tracked (opening/purchases/closing above); use manual
                           inventory adjustments to log damage/expiry for it instead.
                         </div>
                       ) : (
-                      <div className="rounded-lg bg-red-50 p-3 space-y-2">
+                      <div className="bg-red-50 p-3 space-y-2">
                         <div className="flex justify-between font-bold text-red-800">
                           <span>
                             Wastage
@@ -615,7 +615,7 @@ export default function StockLifecycleTab() {
                       )}
 
                       {/* Legend */}
-                      <div className="flex flex-wrap gap-3 pt-1">
+                      <div className="flex flex-wrap gap-2 pt-1">
                         <span className="flex items-center gap-1 text-[10px] text-gray-500">
                           <span className="inline-block h-2 w-3 rounded-sm bg-emerald-400" />{" "}
                           Expected (dishes)

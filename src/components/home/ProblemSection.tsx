@@ -48,7 +48,7 @@ export default function ProblemSection() {
         {questions.map((question) => (
           <span
             key={question}
-            className="rounded-full border border-red-100 bg-red-50 px-4 py-2 text-sm font-medium text-[#b10000]"
+            className="border border-red-100 bg-red-50 px-4 py-2 text-sm font-medium text-[#b10000]"
           >
             {question}
           </span>

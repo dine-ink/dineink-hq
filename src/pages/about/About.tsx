@@ -103,7 +103,7 @@ export default function About() {
           <div className="mx-auto max-w-7xl px-6 pt-32 pb-24 lg:px-8">
             <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 lg:grid-cols-2">
               <div>
-                <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+                <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
                   About DineInk
                 </div>
                 <h1 className="mt-6 text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl">
@@ -137,7 +137,7 @@ export default function About() {
                 </div>
               </div>
 
-              <div className="rounded-[32px] border border-red-100 bg-white p-6 shadow-xl sm:p-10">
+              <div className="border border-red-100 bg-white p-6 shadow-xl sm:p-10">
                 <p className="text-sm font-semibold tracking-widest text-[#b10000] uppercase">
                   The question we started from
                 </p>
@@ -171,7 +171,7 @@ export default function About() {
         {/* Mission */}
         <section className="mx-auto max-w-7xl px-6 py-24 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+            <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
               Our mission
             </div>
             <h2 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
@@ -193,7 +193,7 @@ export default function About() {
         <section className="bg-white py-24">
           <div className="mx-auto max-w-7xl px-6 lg:px-8">
             <div className="mx-auto max-w-3xl text-center">
-              <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+              <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
                 How we build
               </div>
               <h2 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
@@ -229,7 +229,7 @@ export default function About() {
         {/* Team */}
         <section className="mx-auto max-w-7xl px-6 py-24 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+            <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
               The team
             </div>
             <h2 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
@@ -270,7 +270,7 @@ export default function About() {
 
         {/* CTA */}
         <section className="mx-auto max-w-7xl px-6 pb-24 lg:px-8">
-          <div className="rounded-[32px] bg-[#b10000] px-8 py-16 text-center shadow-2xl">
+          <div className="bg-[#b10000] px-8 py-16 text-center shadow-2xl">
             <h2 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">
               Stop waiting 45 days for your own numbers
             </h2>

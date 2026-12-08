@@ -21,8 +21,8 @@ export default function DiscountAnalysisTab({ totalRevenue, totalDiscount, bills
   const discountedBills = useMemo(() => bills.filter((b) => Number(b.discount) > 0), [bills]);
   const discountPager = usePagination(discountedBills, 10);
   return (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
               {[
                 {
                   label: "Total Discounts Given",
@@ -51,13 +51,13 @@ export default function DiscountAnalysisTab({ totalRevenue, totalDiscount, bills
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+                  className="border border-gray-200 bg-white px-2.5 py-2"
                 >
                   <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                     {item.label}
                   </p>
                   <p
-                    className={`mt-2 text-[20px] font-bold ${item.color === "red" ? "text-red-600" : item.color === "orange" ? "text-orange-600" : item.color === "blue" ? "text-blue-600" : "text-violet-600"}`}
+                    className={`mt-1 text-[17px] font-bold leading-tight tabular-nums ${item.color === "red" ? "text-red-600" : item.color === "orange" ? "text-orange-600" : item.color === "blue" ? "text-blue-600" : "text-violet-600"}`}
                   >
                     {item.value}
                   </p>
@@ -66,9 +66,9 @@ export default function DiscountAnalysisTab({ totalRevenue, totalDiscount, bills
               ))}
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Bills with Discounts Applied
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -93,7 +93,7 @@ export default function DiscountAnalysisTab({ totalRevenue, totalDiscount, bills
                       ].map((h) => (
                         <th
                           key={h}
-                          className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
+                          className="px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
                         >
                           {h}
                         </th>
@@ -113,32 +113,32 @@ export default function DiscountAnalysisTab({ totalRevenue, totalDiscount, bills
                             key={b.id}
                             className="border-b border-gray-50 hover:bg-orange-50/30"
                           >
-                            <td className="px-4 py-2 font-semibold text-gray-900">
+                            <td className="px-3 py-1.5 font-semibold text-gray-900">
                               {b.billNo}
                             </td>
-                            <td className="px-4 py-2 text-gray-500">
+                            <td className="px-3 py-1.5 text-gray-500">
                               {new Date(b.createdAt).toLocaleDateString()}
                             </td>
-                            <td className="px-4 py-2 text-gray-600">
+                            <td className="px-3 py-1.5 text-gray-600">
                               {b.customer?.name || "Guest"}
                             </td>
-                            <td className="px-4 py-2">
-                              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-700">
+                            <td className="px-3 py-1.5">
+                              <span className="bg-gray-100 px-2 py-0.5 text-[10px] text-gray-700">
                                 {b.orderType}
                               </span>
                             </td>
-                            <td className="px-4 py-2 text-gray-700">
+                            <td className="px-3 py-1.5 text-gray-700">
                               ₹{gross.toLocaleString("en-IN")}
                             </td>
-                            <td className="px-4 py-2 font-bold text-orange-600">
+                            <td className="px-3 py-1.5 font-bold text-orange-600">
                               -₹{Number(b.discount).toLocaleString("en-IN")}
                             </td>
-                            <td className="px-4 py-2 font-bold text-gray-900">
+                            <td className="px-3 py-1.5 font-bold text-gray-900">
                               ₹{Number(b.total || 0).toLocaleString("en-IN")}
                             </td>
-                            <td className="px-4 py-2">
+                            <td className="px-3 py-1.5">
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${Number(discountPct) > 20 ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-600"}`}
+                                className={`px-2 py-0.5 text-[10px] font-semibold ${Number(discountPct) > 20 ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-600"}`}
                               >
                                 {discountPct}%
                               </span>

@@ -1,29 +1,31 @@
-// Single source of truth for border radius. Values match Tailwind's
-// defaults (already what the app uses); this file assigns each one a
-// semantic role so a component reaches for `radius.button`, not a bare
-// `rounded-lg`, and a future radius change is one edit here.
+// Single source of truth for border radius.
+//
+// The app is square: every rectangular surface and control renders with a
+// right angle. The scale is kept (rather than deleted) so the semantic names
+// still resolve and a future change of mind is one edit here and in the
+// matching block in src/design/theme/theme.css.
+//
+// `full` stays circular on purpose — it is what makes status dots, avatars
+// and the loading spinner round, and a square spinner is a bug, not a style.
 
 export const radiusScale = {
   none: "0px",
-  sm: "4px",
-  md: "8px",
-  lg: "12px", // buttons, inputs — matches the app's existing rounded-lg
-  xl: "16px", // cards, panels — the app's single most-used radius (rounded-xl)
-  "2xl": "20px", // dialogs, larger containers (rounded-2xl)
-  "3xl": "28px", // rare, large hero panels (rounded-3xl)
-  full: "9999px", // pills, avatars, badges (rounded-full)
+  sm: "0px",
+  md: "0px",
+  lg: "0px",
+  xl: "0px",
+  "2xl": "0px",
+  "3xl": "0px",
+  full: "9999px", // circles only — dots, avatars, spinners
 } as const;
 
 export const radius = {
-  button: radiusScale.lg,
-  // Matches actual existing usage (Login, Bills' search box, every other
-  // form input in the app) — inputs share the card radius, not the button
-  // radius, despite both being "form controls" in the abstract.
-  input: radiusScale.xl,
-  card: radiusScale.xl,
-  dialog: radiusScale["2xl"],
-  table: radiusScale.xl,
-  tag: radiusScale.full,
+  button: radiusScale.none,
+  input: radiusScale.none,
+  card: radiusScale.none,
+  dialog: radiusScale.none,
+  table: radiusScale.none,
+  tag: radiusScale.none,
   avatar: radiusScale.full,
   ...radiusScale,
 } as const;

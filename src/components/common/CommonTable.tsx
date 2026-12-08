@@ -23,7 +23,6 @@ type Props = {
   /** Total rows across all pages, for "Showing 1-6 of 40 tables". */
   totalRows?: number;
   rowNoun?: string;
-  compact?: boolean;
 };
 
 export default function CommonTable({
