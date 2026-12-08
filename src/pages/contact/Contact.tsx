@@ -85,7 +85,7 @@ export default function Contact() {
       <main className="pt-24">
         {/* Hero */}
         <div className="mx-auto max-w-7xl px-6 pt-12 pb-16 text-center lg:px-8">
-          <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+          <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
             Contact DineInk
           </div>
           <h1 className="mt-6 text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl">
@@ -118,7 +118,7 @@ export default function Contact() {
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
             {/* Info panel */}
             <div className="lg:col-span-2">
-              <div className="h-full rounded-[32px] bg-[#b10000] p-8 shadow-2xl">
+              <div className="h-full bg-[#b10000] p-8 shadow-2xl">
                 <h2 className="text-2xl font-bold text-white">
                   Contact information
                 </h2>
@@ -243,7 +243,7 @@ export default function Contact() {
 
             {/* Form */}
             <div className="lg:col-span-3">
-              <div className="rounded-[32px] border border-slate-200 bg-white p-8 shadow-xl">
+              <div className="border border-slate-200 bg-white p-8 shadow-xl">
                 <h2 className="text-2xl font-bold text-slate-900">
                   Send us a message
                 </h2>

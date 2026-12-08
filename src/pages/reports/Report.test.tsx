@@ -59,7 +59,12 @@ describe("Reports page — P&L Statement (default tab)", () => {
     // Some of these labels/amounts are repeated elsewhere on the page (the
     // P&L table below, other tabs' table headers), so each KPI card is
     // located via its own unique sub-text rather than its (ambiguous) label.
-    const kpiCard = (uniqueSubText: string | RegExp) => screen.getByText(uniqueSubText).closest(".rounded-xl") as HTMLElement;
+    // Located by `data-kpi`, not by a styling class. This used to reach for
+    // `.closest(".rounded-xl")`, which tied the test to a Tailwind class and
+    // broke the moment the cards were restyled — with nothing about the
+    // behaviour under test having changed.
+    const kpiCard = (uniqueSubText: string | RegExp) =>
+      screen.getByText(uniqueSubText).closest("[data-kpi]") as HTMLElement;
 
     // Total Revenue = 1000 + 500; GST Collected = (50+50) CGST/SGST each;
     // Net Profit (no finance-engine data) = revenue - GST - expenses(0).

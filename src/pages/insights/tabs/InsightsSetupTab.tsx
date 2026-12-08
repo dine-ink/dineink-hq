@@ -71,40 +71,28 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
   } = metrics;
 
   return (
-            <div className="flex flex-col bg-[#f6f7fb] lg:h-full lg:flex-row lg:overflow-hidden">
+            /*
+             * One scroll region, not two.
+             *
+             * This used to be `lg:h-full` over `lg:overflow-hidden` with the
+             * sidebar and the form each scrolling independently — but the page
+             * `<main>` above it has no fixed height, so `h-full` resolved to the
+             * content height and the panel simply stopped partway down the
+             * viewport with dead space beneath it. The page scrolls as one now,
+             * and the sidebar sticks instead of scrolling separately.
+             */
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:gap-3">
               {/* ================= SIDEBAR ================= */}
 
               {/* On a phone this is not a sidebar but a slim sticky strip —
                   readiness, Save, and a swipeable section picker — so the first
                   form field is visible immediately instead of ~575px down. */}
-              <div className="hide-scrollbar sticky top-0 z-30 w-full shrink-0 space-y-2 border-b border-gray-200 bg-white px-3 py-2 lg:static lg:h-full lg:w-[230px] lg:space-y-0 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-4">
-                {/* AI CARD */}
-
-                {/* Decorative on a phone — 155px of vertical space that pushes
-                    the actual form off-screen, so it is desktop-only. */}
-                <div className="hidden rounded-xl border border-red-100 bg-[#b10000] p-4 shadow-sm lg:block">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
-                    <SparklesIcon className="h-5 w-5 text-white" />
-                  </div>
-
-                  <h2 className="mt-4 text-[18px] font-bold text-white">
-                    Financial Intelligence
-                  </h2>
-
-                  <p className="mt-1 text-[12px] leading-6 text-red-100">
-                    AI forecasting & profitability engine
-                  </p>
-
-                  <div className="mt-4 inline-flex rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white">
-                    AI Active
-                  </div>
-                </div>
-
+              <div className="hide-scrollbar sticky top-0 z-30 w-full shrink-0 space-y-2 border-b border-gray-200 bg-white px-3 py-2 lg:top-2 lg:w-[200px] lg:space-y-2 lg:border lg:border-gray-200 lg:p-2">
                 {/* COMPLETION */}
 
                 {/* Mobile: one slim line inside the sticky strip, with Save
                     alongside so it stays reachable down a long form. */}
-                <div className="flex items-center gap-3 lg:hidden">
+                <div className="flex items-center gap-2 lg:hidden">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-[11px] font-semibold text-gray-600">
@@ -114,9 +102,9 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                         {setupCompletion}%
                       </span>
                     </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                    <div className="mt-1 h-1.5 overflow-hidden bg-gray-100">
                       <div
-                        className="h-full rounded-full bg-[#b10000] transition-all duration-500"
+                        className="h-full bg-[#b10000] transition-all duration-500"
                         style={{ width: `${setupCompletion}%` }}
                       />
                     </div>
@@ -124,7 +112,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                   {insightsSection !== "Labour" && (
                     <button
                       onClick={handleSaveInsights}
-                      className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white"
+                      className="flex shrink-0 items-center gap-1.5 bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white"
                     >
                       <CheckIcon className="h-3.5 w-3.5" />
                       Save
@@ -132,24 +120,20 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                   )}
                 </div>
 
-                {/* Desktop: the full readiness card. */}
-                <div className="mt-4 hidden rounded-xl border border-gray-200 bg-white p-4 lg:block">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-gray-900">
-                        Setup Readiness
-                      </p>
-                      <p className="mt-1 text-[11px] text-gray-500">
-                        AI configuration progress
-                      </p>
-                    </div>
-                    <p className="text-xl font-bold text-[#b10000]">
+                {/* Desktop: readiness as one line and a bar. No border of its
+                    own — the sidebar around it already has one. */}
+                <div className="hidden border-b border-gray-200 px-1 pb-2 lg:block">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                      Setup Readiness
+                    </p>
+                    <p className="text-[12px] font-bold tabular-nums text-[#b10000]">
                       {setupCompletion}%
                     </p>
                   </div>
-                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-gray-100">
+                  <div className="mt-1 h-1 overflow-hidden bg-gray-100">
                     <div
-                      className="h-full rounded-full bg-[#b10000] transition-all duration-500"
+                      className="h-full bg-[#b10000] transition-all duration-500"
                       style={{ width: `${setupCompletion}%` }}
                     />
                   </div>
@@ -198,9 +182,9 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                         aria-current={
                           insightsSection === item.label ? "true" : undefined
                         }
-                        className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-left text-[12px] font-semibold whitespace-nowrap transition-all duration-200 lg:w-full lg:gap-3 lg:rounded-xl lg:border-0 lg:px-3 lg:py-2.5 lg:text-sm lg:font-medium ${
+                        className={`flex shrink-0 items-center gap-2 border px-3 py-2 text-left text-[12px] font-semibold whitespace-nowrap transition-all duration-200 lg:w-full lg:gap-2 lg:border-0 lg:px-2.5 lg:py-1.5 lg:text-[12px] lg:font-semibold ${
                           insightsSection === item.label
-                            ? "border-[#b10000] bg-[#b10000] text-white shadow-sm"
+                            ? "border-[#b10000] bg-[#b10000] text-white"
                             : "border-gray-200 text-gray-700 hover:bg-gray-50"
                         }`}
                       >
@@ -215,43 +199,34 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
               {/* ================= CONTENT ================= */}
 
-              <div className="flex-1 overflow-y-auto p-4">
-                <div className="mx-auto max-w-7xl space-y-4">
+              <div className="min-w-0 flex-1">
+                <div className="space-y-2">
                   {/* TOP HEADER */}
 
                   {/* Static on a phone — the sticky strip above already holds
                       the section picker and Save, and two stacked sticky
                       elements at top-0 would overlap. */}
-                  <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm lg:sticky lg:top-0 lg:z-20">
+                  <div className="border border-gray-200 bg-white px-4 py-3 lg:sticky lg:top-0 lg:z-20">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       {/* LEFT */}
 
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000]">
-                          <SparklesIcon className="h-4 w-4 text-white" />
-                        </div>
-
-                        <div>
-                          <h1 className="text-xl font-bold tracking-tight text-gray-900">
-                            {insightsSection === "Labour"
-                              ? "Labour Intelligence"
-                              : insightsSection === "Raw Material Cost"
-                                ? "Raw Material / Food Cost"
-                                : insightsSection}
-                          </h1>
-
-                          <p className="mt-0.5 text-[12px] text-gray-500">
-                            AI-powered operational intelligence
-                          </p>
-                        </div>
-                      </div>
+                      {/* The section name alone. The strapline under it read
+                          "AI-powered operational intelligence" on every section,
+                          which told nobody anything about the form below it. */}
+                      <h1 className="text-[13px] font-bold text-gray-900">
+                        {insightsSection === "Labour"
+                          ? "Labour Intelligence"
+                          : insightsSection === "Raw Material Cost"
+                            ? "Raw Material / Food Cost"
+                            : insightsSection}
+                      </h1>
 
                       {/* BUTTON */}
 
                       {insightsSection !== "Labour" && (
                         <button
                           onClick={handleSaveInsights}
-                          className="hidden items-center gap-2 rounded-xl bg-[#b10000] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#950000] lg:flex"
+                          className="hidden items-center gap-2 bg-[#b10000] px-4 py-2 text-[12px] font-semibold text-white transition-all duration-200 hover:bg-[#950000] lg:flex"
                         >
                           <CheckIcon className="h-4 w-4" />
                           Save Setup
@@ -263,18 +238,18 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                   {/* ================= FIXED EXPENSES ================= */}
 
                   {insightsSection === "Fixed Expenses" && (
-                    <div className="space-y-4">
+                    <div className="space-y-2">
                       {/* KPI */}
 
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                        {/* MONTHLY FIXED */}
-
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                          <p className="text-[12px] font-medium uppercase tracking-wide text-gray-400">
+                      {/* Three figures as one divided strip rather than three
+                          floating cards, and the note on white like the rest —
+                          a tinted panel made it read as an alert. */}
+                      <div className="grid grid-cols-1 divide-y divide-gray-200 border border-gray-200 bg-white md:grid-cols-3 md:divide-x md:divide-y-0">
+                        <div className="px-3 py-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                             Monthly Fixed Cost
                           </p>
-
-                          <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                          <p className="mt-0.5 text-[17px] font-bold leading-tight tabular-nums text-gray-900">
                             ₹
                             {(
                               insightsData.monthlyRent +
@@ -286,70 +261,58 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               insightsData.licenses
                             ).toLocaleString("en-IN")}
                           </p>
-
-                          <p className="mt-2 text-[12px] text-gray-500">
+                          <p className="text-[10px] text-gray-400">
                             Operational commitments
                           </p>
                         </div>
 
-                        {/* HEALTH */}
-
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                          <p className="text-[12px] font-medium uppercase tracking-wide text-gray-400">
+                        <div className="px-3 py-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                             Expense Health
                           </p>
-
-                          <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-600">
+                          <p className="mt-0.5 text-[17px] font-bold leading-tight text-emerald-700">
                             Stable
                           </p>
-
-                          <p className="mt-2 text-[12px] text-gray-500">
+                          <p className="text-[10px] text-gray-400">
                             Financial commitments manageable
                           </p>
                         </div>
 
-                        {/* AI */}
-
-                        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
-                          <div className="flex items-start gap-3">
-                            <SparklesIcon className="mt-0.5 h-4 w-4 text-blue-600" />
-
-                            <p className="text-sm leading-6 text-blue-900">
-                              Fixed cost ratio is currently within healthy
-                              operational range.
-                            </p>
-                          </div>
+                        <div className="flex items-start gap-2 px-3 py-2">
+                          <SparklesIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                          <p className="text-[11px] leading-relaxed text-gray-600">
+                            Fixed cost ratio is currently within healthy
+                            operational range.
+                          </p>
                         </div>
                       </div>
 
                       {/* FORM */}
 
-                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                        <div className="mb-5">
-                          <h3 className="text-lg font-semibold text-gray-900">
-                            Monthly Fixed Expenses
-                          </h3>
+                      <div className="border border-gray-200 bg-white">
+                        <h3 className="border-b border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-600">
+                          Monthly Fixed Expenses
+                        </h3>
 
-                          <p className="mt-1 text-sm text-gray-500">
-                            Configure recurring operational commitments
-                          </p>
-                        </div>
-
-                        <div className="rounded-xl border border-gray-200 bg-white p-3 mb-3">
-                          <div className="mb-2 flex items-center justify-between">
-                            <label className="block text-sm font-medium text-gray-700">
+                        <div className="p-3">
+                        <div className="mb-3">
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <label
+                              htmlFor="monthlyRent"
+                              className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500"
+                            >
                               Rent
                             </label>
-                            <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-[11px] font-semibold">
+                            <div className="flex items-center gap-0.5 bg-gray-200/70 p-0.5 text-[11px] font-semibold">
                               <button
                                 type="button"
                                 onClick={() =>
                                   setInsightsData({ ...insightsData, rentModel: "FIXED" })
                                 }
-                                className={`rounded-md px-2.5 py-1 transition-all ${
+                                className={`px-2 py-0.5 transition ${
                                   (insightsData.rentModel || "FIXED") === "FIXED"
-                                    ? "bg-[#b10000] text-white shadow-sm"
-                                    : "text-gray-500"
+                                    ? "bg-white text-gray-900"
+                                    : "text-gray-500 hover:text-gray-800"
                                 }`}
                               >
                                 Fixed Monthly
@@ -359,10 +322,10 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                 onClick={() =>
                                   setInsightsData({ ...insightsData, rentModel: "REVENUE_SHARE" })
                                 }
-                                className={`rounded-md px-2.5 py-1 transition-all ${
+                                className={`px-2 py-0.5 transition ${
                                   insightsData.rentModel === "REVENUE_SHARE"
-                                    ? "bg-[#b10000] text-white shadow-sm"
-                                    : "text-gray-500"
+                                    ? "bg-white text-gray-900"
+                                    : "text-gray-500 hover:text-gray-800"
                                 }`}
                               >
                                 Revenue Share
@@ -371,10 +334,11 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                           </div>
 
                           <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                               ₹
                             </span>
                             <input
+                              id="monthlyRent"
                               type="number" {...nonNegative}
                               value={insightsData.monthlyRent || ""}
                               disabled={insightsData.rentModel === "REVENUE_SHARE"}
@@ -385,17 +349,21 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                 })
                               }
                               placeholder="0"
-                              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-8 pr-3 text-sm outline-none transition-all duration-200 focus:border-red-300 focus:bg-white disabled:text-gray-400"
+                              className="w-full border border-gray-200 bg-white py-1.5 pl-6 pr-2 text-[12px] tabular-nums text-gray-900 outline-none transition focus:border-[#b10000] disabled:bg-gray-100 disabled:text-gray-400"
                             />
                           </div>
-                          <p className="mt-2 text-[11px] text-gray-400">
-                            {insightsData.rentModel === "REVENUE_SHARE"
-                              ? "Rent is calculated automatically from sales — see percentages below."
-                              : "Fixed monthly operational expense"}
-                          </p>
+                          {/* Only the case that actually needs explaining. The
+                              other branch said "Fixed monthly operational
+                              expense", which the field label already says. */}
+                          {insightsData.rentModel === "REVENUE_SHARE" && (
+                            <p className="mt-1 text-[10px] text-gray-500">
+                              Rent is calculated automatically from sales — see
+                              percentages below.
+                            </p>
+                          )}
 
                           {insightsData.rentModel === "REVENUE_SHARE" && (
-                            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                               {[
                                 { label: "Dine-In", key: "rentSharePercentDineIn" },
                                 { label: "Takeaway", key: "rentSharePercentTakeaway" },
@@ -418,7 +386,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                         })
                                       }
                                       placeholder="0"
-                                      className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-3 pr-7 text-sm outline-none focus:border-red-300 focus:bg-white"
+                                      className="w-full border border-gray-200 bg-white py-1.5 pl-3 pr-7 text-[12px] outline-none focus:border-[#b10000]"
                                     />
                                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                       %
@@ -430,7 +398,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                           )}
                         </div>
 
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                           {[
                             {
                               label: "Loan EMI",
@@ -457,20 +425,24 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               key: "licenses",
                             },
                           ].map((field) => (
-                            <div
-                              key={field.key}
-                              className="rounded-xl border border-gray-200 bg-white p-3"
-                            >
-                              <label className="mb-2 block text-sm font-medium text-gray-700">
+                            /* No box per field and no caption under it: every
+                               one of these read "Monthly operational expense",
+                               which the section heading already says. */
+                            <div key={field.key}>
+                              <label
+                                htmlFor={field.key}
+                                className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-500"
+                              >
                                 {field.label}
                               </label>
 
                               <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                                <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                   ₹
                                 </span>
 
                                 <input
+                                  id={field.key}
                                   type="number" {...nonNegative}
                                   value={insightsData[field.key] || ""}
                                   onChange={(e) =>
@@ -480,15 +452,12 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                     })
                                   }
                                   placeholder="0"
-                                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-8 pr-3 text-sm outline-none transition-all duration-200 focus:border-red-300 focus:bg-white"
+                                  className="w-full border border-gray-200 bg-white py-1.5 pl-6 pr-2 text-[12px] tabular-nums text-gray-900 outline-none transition focus:border-[#b10000]"
                                 />
                               </div>
-
-                              <p className="mt-2 text-[11px] text-gray-400">
-                                Monthly operational expense
-                              </p>
                             </div>
                           ))}
+                        </div>
                         </div>
                       </div>
                     </div>
@@ -496,18 +465,18 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                   {/* ================= VARIABLE EXPENSES ================= */}
 
                   {insightsSection === "Variable Expenses" && (
-                    <div className="space-y-4">
+                    <div className="space-y-2">
                       {/* KPI */}
 
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                         {/* MONTHLY VARIABLE */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <p className="text-[12px] font-medium uppercase tracking-wide text-gray-400">
                             Monthly Variable Cost
                           </p>
 
-                          <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                          <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                             ₹
                             {(
                               insightsData.deliveryCharges +
@@ -528,12 +497,12 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* HEALTH */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <p className="text-[12px] font-medium uppercase tracking-wide text-gray-400">
                             Expense Health
                           </p>
 
-                          <p className="mt-2 text-2xl font-bold tracking-tight text-orange-500">
+                          <p className="mt-1 text-[17px] font-bold tracking-tight text-orange-500">
                             Moderate
                           </p>
 
@@ -544,11 +513,11 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* AI */}
 
-                        <div className="rounded-xl border border-orange-100 bg-orange-50 p-4">
-                          <div className="flex items-start gap-3">
+                        <div className="border border-gray-200 bg-white p-3">
+                          <div className="flex items-start gap-2">
                             <SparklesIcon className="mt-0.5 h-4 w-4 text-orange-600" />
 
-                            <p className="text-sm leading-6 text-orange-900">
+                            <p className="text-[11px] leading-relaxed text-gray-600">
                               Electricity and aggregator charges are
                               contributing heavily to monthly variable expenses.
                             </p>
@@ -558,18 +527,18 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* FORM */}
 
-                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                        <div className="mb-5">
-                          <h3 className="text-lg font-semibold text-gray-900">
+                      <div className="border border-gray-200 bg-white p-3">
+                        <div className="mb-2">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                             Monthly Variable Expenses
                           </h3>
 
-                          <p className="mt-1 text-sm text-gray-500">
+                          <p className="text-[11px] text-gray-500">
                             Configure operational & utility based expenses
                           </p>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                           {[
                             {
                               label: "Delivery Charges",
@@ -608,20 +577,24 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               key: "marketingSpend",
                             },
                           ].map((field) => (
-                            <div
-                              key={field.key}
-                              className="rounded-xl border border-gray-200 bg-white p-3"
-                            >
-                              <label className="mb-2 block text-sm font-medium text-gray-700">
+                            /* No box per field and no caption under it: every
+                               one of these read "Monthly operational expense",
+                               which the section heading already says. */
+                            <div key={field.key}>
+                              <label
+                                htmlFor={field.key}
+                                className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-500"
+                              >
                                 {field.label}
                               </label>
 
                               <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                                <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                   ₹
                                 </span>
 
                                 <input
+                                  id={field.key}
                                   type="number" {...nonNegative}
                                   value={insightsData[field.key] || ""}
                                   onChange={(e) =>
@@ -631,13 +604,9 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                     })
                                   }
                                   placeholder="0"
-                                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-8 pr-3 text-sm outline-none transition-all duration-200 focus:border-red-300 focus:bg-white"
+                                  className="w-full border border-gray-200 bg-white py-1.5 pl-6 pr-2 text-[12px] tabular-nums text-gray-900 outline-none transition focus:border-[#b10000]"
                                 />
                               </div>
-
-                              <p className="mt-2 text-[11px] text-gray-400">
-                                Monthly operational expense
-                              </p>
                             </div>
                           ))}
                         </div>
@@ -645,14 +614,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                     </div>
                   )}
                   {insightsSection === "Raw Material Cost" && (
-                    <div className="space-y-4">
+                    <div className="space-y-2">
                       {/* KPI */}
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                        <div className="border border-gray-200 bg-white p-3">
                           <p className="text-[12px] font-medium uppercase tracking-wide text-gray-400">
                             This Month's Food Cost
                           </p>
-                          <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                          <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                             ₹{effectiveFoodCost.toLocaleString("en-IN")}
                           </p>
                           <p className="mt-2 text-[12px] text-gray-500">
@@ -661,12 +630,12 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               : "From inventory data"}
                           </p>
                         </div>
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <p className="text-[12px] font-medium uppercase tracking-wide text-gray-400">
                             Food Cost %
                           </p>
                           <p
-                            className={`mt-2 text-2xl font-bold tracking-tight ${Number(actualFoodCostPercentage) > 35 ? "text-red-600" : "text-emerald-600"}`}
+                            className={`mt-1 text-[17px] font-bold tracking-tight ${Number(actualFoodCostPercentage) > 35 ? "text-red-600" : "text-emerald-600"}`}
                           >
                             {actualFoodCostPercentage}%
                           </p>
@@ -674,10 +643,10 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                             Target: &lt;35% of revenue
                           </p>
                         </div>
-                        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
-                          <div className="flex items-start gap-3">
+                        <div className="border border-gray-200 bg-white p-3">
+                          <div className="flex items-start gap-2">
                             <SparklesIcon className="mt-0.5 h-4 w-4 text-blue-600" />
-                            <p className="text-sm leading-6 text-blue-900">
+                            <p className="text-[11px] leading-relaxed text-gray-600">
                               {manualFoodCostSet
                                 ? "Using your manually entered raw material cost for EBITDA calculation."
                                 : inventoryStockValue > 0
@@ -689,12 +658,12 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                       </div>
 
                       {/* FORM */}
-                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                        <div className="mb-5">
-                          <h3 className="text-lg font-semibold text-gray-900">
+                      <div className="border border-gray-200 bg-white p-3">
+                        <div className="mb-2">
+                          <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                             Manual Raw Material Cost
                           </h3>
-                          <p className="mt-1 text-sm text-gray-500">
+                          <p className="text-[11px] text-gray-500">
                             Enter your total monthly spend on raw materials /
                             groceries. When set, this overrides the
                             per-ingredient inventory calculation in your EBITDA.
@@ -702,11 +671,11 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                         </div>
 
                         <div className="max-w-sm">
-                          <label className="mb-2 block text-sm font-medium text-gray-700">
+                          <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-500">
                             Monthly Total RM Spend
                           </label>
                           <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                               ₹
                             </span>
                             <input
@@ -719,7 +688,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                 })
                               }
                               placeholder="0"
-                              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-8 pr-3 text-sm outline-none transition-all duration-200 focus:border-red-300 focus:bg-white"
+                              className="w-full border border-gray-200 bg-white py-1.5 pl-8 pr-3 text-[12px] outline-none transition-all duration-200 focus:border-[#b10000]"
                             />
                           </div>
                           <p className="mt-2 text-[11px] text-gray-400">
@@ -731,20 +700,20 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                     </div>
                   )}
                   {insightsSection === "Labour" && (
-                    <div className="space-y-4">
+                    <div className="space-y-2">
                       {/* ================= KPI ================= */}
 
-                      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                         {/* TOTAL STAFF */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Staff
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 {staffData?.length || 0}
                               </p>
 
@@ -753,7 +722,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-blue-50">
                               <UsersIcon className="h-4 w-4 text-blue-600" />
                             </div>
                           </div>
@@ -761,14 +730,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* LABOUR COST */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Labour Cost
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 ₹
                                 {(
                                   staffData?.reduce(
@@ -784,7 +753,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000]">
+                            <div className="flex h-10 w-10 items-center justify-center bg-[#b10000]">
                               <WalletIcon className="h-4 w-4 text-white" />
                             </div>
                           </div>
@@ -792,14 +761,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* AVG SALARY */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Avg Salary
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 ₹
                                 {staffData?.length
                                   ? Math.round(
@@ -817,7 +786,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-violet-50">
                               <BanknotesIcon className="h-4 w-4 text-violet-600" />
                             </div>
                           </div>
@@ -825,14 +794,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* FULL TIME */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Full Time
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 {staffData?.filter(
                                   (s: any) => s.employmentType === "FULL_TIME",
                                 ).length || 0}
@@ -843,7 +812,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-emerald-50">
                               <CheckBadgeIcon className="h-4 w-4 text-emerald-600" />
                             </div>
                           </div>
@@ -852,20 +821,20 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* ================= DEPARTMENT BREAKDOWN ================= */}
 
-                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                      <div className="border border-gray-200 bg-white p-3">
                         {/* HEADER */}
 
-                        <div className="mb-5 flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50">
+                        <div className="mb-2 flex items-center gap-2">
+                          <div className="flex h-10 w-10 items-center justify-center bg-indigo-50">
                             <BuildingOffice2Icon className="h-4 w-4 text-indigo-600" />
                           </div>
 
                           <div>
-                            <h3 className="text-[18px] font-semibold text-gray-900">
+                            <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                               Department Breakdown
                             </h3>
 
-                            <p className="mt-1 text-[12px] text-gray-500">
+                            <p className="text-[11px] text-gray-500">
                               Salary distribution by department
                             </p>
                           </div>
@@ -873,7 +842,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* GRID */}
 
-                        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                           {[
                             "KITCHEN",
                             "SERVICE",
@@ -897,15 +866,15 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                             return (
                               <div
                                 key={dept}
-                                className="rounded-xl border border-gray-200 bg-gray-50 p-4 transition-all duration-200 hover:bg-white"
+                                className="border border-gray-200 bg-gray-50 p-4 transition-all duration-200 hover:bg-white"
                               >
                                 <div className="flex items-start justify-between">
                                   <div>
-                                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                                    <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                       {dept}
                                     </p>
 
-                                    <p className="mt-2 text-xl font-bold tracking-tight text-gray-900">
+                                    <p className="mt-2 text-[15px] font-bold tracking-tight text-gray-900">
                                       ₹{deptSalary.toLocaleString("en-IN")}
                                     </p>
 
@@ -914,7 +883,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                     </p>
                                   </div>
 
-                                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#b10000]">
+                                  <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-[#b10000]">
                                     <UsersIcon className="h-4 w-4 text-white" />
                                   </div>
                                 </div>
@@ -926,27 +895,27 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* ================= STAFF TABLE ================= */}
 
-                      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                      <div className="overflow-hidden border border-gray-200 bg-white">
                         {/* HEADER */}
 
                         <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000]">
+                          <div className="flex items-center gap-2">
+                            <div className="flex h-10 w-10 items-center justify-center bg-[#b10000]">
                               <ClipboardDocumentListIcon className="h-4 w-4 text-white" />
                             </div>
 
                             <div>
-                              <h3 className="text-[18px] font-semibold text-gray-900">
+                              <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                                 Staff Overview
                               </h3>
 
-                              <p className="mt-1 text-[12px] text-gray-500">
+                              <p className="text-[11px] text-gray-500">
                                 Restaurant workforce summary
                               </p>
                             </div>
                           </div>
 
-                          <div className="rounded-full bg-[#b10000]/10 px-3 py-1 text-[11px] font-semibold text-[#b10000]">
+                          <div className="bg-[#b10000]/10 px-3 py-1 text-[11px] font-semibold text-[#b10000]">
                             {staffData?.length || 0} Employees
                           </div>
                         </div>
@@ -979,7 +948,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                     text-[10px]
                     font-bold
                     uppercase
-                    tracking-[0.14em]
+                    tracking-wide
                     text-gray-400
                   "
                                   >
@@ -1000,13 +969,13 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                   {/* NAME */}
 
                                   <td className="px-4 py-3">
-                                    <div className="flex items-center gap-3">
-                                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 text-sm font-semibold text-gray-700">
+                                    <div className="flex items-center gap-2">
+                                      <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-gray-100 text-[12px] font-semibold text-gray-700">
                                         {staff.name?.charAt(0)}
                                       </div>
 
                                       <div>
-                                        <p className="text-sm font-semibold text-gray-900">
+                                        <p className="text-[12px] font-semibold text-gray-900">
                                           {staff.name}
                                         </p>
 
@@ -1019,21 +988,21 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                                   {/* ROLE */}
 
-                                  <td className="px-4 py-3 text-sm text-gray-600">
+                                  <td className="px-3 py-1.5 text-[11px] text-gray-600">
                                     {staff.role}
                                   </td>
 
                                   {/* DEPARTMENT */}
 
                                   <td className="px-4 py-3">
-                                    <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-600">
+                                    <span className="bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-600">
                                       {staff.department}
                                     </span>
                                   </td>
 
                                   {/* SALARY */}
 
-                                  <td className="px-4 py-3 text-sm font-semibold text-gray-900">
+                                  <td className="px-4 py-3 text-[12px] font-semibold text-gray-900">
                                     ₹{staff.salary?.toLocaleString("en-IN")}
                                   </td>
 
@@ -1041,7 +1010,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                                   <td className="px-4 py-3">
                                     <span
-                                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                                      className={`px-2.5 py-1 text-[11px] font-semibold ${
                                         staff.employmentType === "FULL_TIME"
                                           ? "bg-emerald-50 text-emerald-600"
                                           : "bg-amber-50 text-amber-600"
@@ -1053,13 +1022,13 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                                   {/* SHIFT */}
 
-                                  <td className="px-4 py-3 text-sm text-gray-600">
+                                  <td className="px-3 py-1.5 text-[11px] text-gray-600">
                                     {staff.shift}
                                   </td>
 
                                   {/* HOURS */}
 
-                                  <td className="px-4 py-3 text-sm text-gray-600">
+                                  <td className="px-3 py-1.5 text-[11px] text-gray-600">
                                     {staff.monthlyWorkingHours}h
                                   </td>
                                 </tr>
@@ -1074,20 +1043,20 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                   {/* ================= FINANCIAL TARGETS ================= */}
 
                   {insightsSection === "Financial Targets" && (
-                    <div className="space-y-4">
+                    <div className="space-y-2">
                       {/* ================= KPI ================= */}
 
-                      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                         {/* TARGET EBITDA */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 EBITDA Target
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 {targetEbitda || 0}%
                               </p>
 
@@ -1096,7 +1065,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-violet-50">
                               <ArrowTrendingUpIcon className="h-4 w-4 text-violet-600" />
                             </div>
                           </div>
@@ -1104,14 +1073,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* FOOD COST */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Food Cost
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 {targetFoodCost || 0}%
                               </p>
 
@@ -1120,7 +1089,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-orange-50">
                               <CakeIcon className="h-4 w-4 text-orange-600" />
                             </div>
                           </div>
@@ -1128,14 +1097,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* GROSS MARGIN */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Gross Margin
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 {targetGrossMargin || 0}%
                               </p>
 
@@ -1144,7 +1113,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-emerald-50">
                               <ChartBarIcon className="h-4 w-4 text-emerald-600" />
                             </div>
                           </div>
@@ -1152,14 +1121,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* PRIME COST */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Prime Cost
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 {targetPrimeCost || 0}%
                               </p>
 
@@ -1168,7 +1137,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000]">
+                            <div className="flex h-10 w-10 items-center justify-center bg-[#b10000]">
                               <ChartPieIcon className="h-4 w-4 text-white" />
                             </div>
                           </div>
@@ -1177,26 +1146,26 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* ================= TARGET FORM ================= */}
 
-                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                      <div className="border border-gray-200 bg-white p-3">
                         {/* HEADER */}
 
-                        <div className="mb-5 flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000]">
+                        <div className="mb-2 flex items-center gap-2">
+                          <div className="flex h-10 w-10 items-center justify-center bg-[#b10000]">
                             <ViewfinderCircleIcon className="h-4 w-4 text-white" />
                           </div>
 
                           <div>
-                            <h3 className="text-[18px] font-semibold text-gray-900">
+                            <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                               Financial Goal Configuration
                             </h3>
 
-                            <p className="mt-1 text-[12px] text-gray-500">
+                            <p className="text-[11px] text-gray-500">
                               Configure profitability & operational targets
                             </p>
                           </div>
                         </div>
 
-                        <p className="mb-4 rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-700">
+                        <p className="mb-4 bg-blue-50 px-3 py-2 text-[11px] text-blue-700">
                           Target EBITDA, Food Cost %, and Prime Cost % are now
                           configured under the{" "}
                           <button
@@ -1214,7 +1183,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* FORM GRID */}
 
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                           {[
                             {
                               label: "Target Gross Margin %",
@@ -1245,19 +1214,19 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                           ].map((field) => (
                             <div
                               key={field.key}
-                              className="rounded-xl border border-gray-200 bg-white p-3"
+                              className="border border-gray-200 bg-white p-3"
                             >
-                              <label className="mb-2 block text-sm font-medium text-gray-700">
+                              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-500">
                                 {field.label}
                               </label>
 
                               <div className="relative">
                                 {field.prefix ? (
-                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                     {field.prefix}
                                   </span>
                                 ) : (
-                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                     %
                                   </span>
                                 )}
@@ -1272,7 +1241,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                     })
                                   }
                                   placeholder="0"
-                                  className={`w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-sm outline-none transition-all duration-200 focus:border-red-300 focus:bg-white ${
+                                  className={`w-full border border-gray-200 bg-white py-1.5 text-[12px] outline-none transition-all duration-200 focus:border-[#b10000] ${
                                     field.prefix ? "pl-8 pr-3" : "pl-3 pr-8"
                                   }`}
                                 />
@@ -1288,15 +1257,15 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* ================= TARGET INSIGHTS ================= */}
 
-                      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-2 xl:grid-cols-3">
                         {/* EBITDA */}
 
-                        <div className="rounded-xl border border-violet-100 bg-violet-50 p-4">
-                          <div className="flex items-start gap-3">
+                        <div className="border border-violet-100 bg-violet-50 p-4">
+                          <div className="flex items-start gap-2">
                             <ArrowTrendingUpIcon className="mt-0.5 h-4 w-4 text-violet-600" />
 
                             <div>
-                              <p className="text-sm font-semibold text-violet-900">
+                              <p className="text-[12px] font-semibold text-violet-900">
                                 EBITDA Strategy
                               </p>
 
@@ -1310,12 +1279,12 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* FOOD */}
 
-                        <div className="rounded-xl border border-orange-100 bg-orange-50 p-4">
-                          <div className="flex items-start gap-3">
+                        <div className="border border-gray-200 bg-white p-3">
+                          <div className="flex items-start gap-2">
                             <CakeIcon className="mt-0.5 h-4 w-4 text-orange-600" />
 
                             <div>
-                              <p className="text-sm font-semibold text-orange-900">
+                              <p className="text-[12px] font-semibold text-orange-900">
                                 Food Cost Control
                               </p>
 
@@ -1329,12 +1298,12 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* PRIME */}
 
-                        <div className="rounded-xl border border-[#b10000]/20 bg-red-50 p-4">
-                          <div className="flex items-start gap-3">
+                        <div className="border border-[#b10000]/20 bg-red-50 p-4">
+                          <div className="flex items-start gap-2">
                             <ChartPieIcon className="mt-0.5 h-4 w-4 text-[#b10000]" />
 
                             <div>
-                              <p className="text-sm font-semibold text-[#b10000]">
+                              <p className="text-[12px] font-semibold text-[#b10000]">
                                 Prime Cost Health
                               </p>
 
@@ -1352,20 +1321,20 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                   {/* ================= TAX & FINANCE ================= */}
 
                   {insightsSection === "Tax & Finance" && (
-                    <div className="space-y-4">
+                    <div className="space-y-2">
                       {/* ================= KPI ================= */}
 
-                      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                         {/* GST */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 GST
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 {insightsData.gstPercentage || 0}%
                               </p>
 
@@ -1374,7 +1343,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-blue-50">
                               <DocumentTextIcon className="h-4 w-4 text-blue-600" />
                             </div>
                           </div>
@@ -1382,14 +1351,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* EMI */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Loan EMI
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 ₹
                                 {(
                                   insightsData.monthlyLoanEmi || 0
@@ -1401,7 +1370,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000]">
+                            <div className="flex h-10 w-10 items-center justify-center bg-[#b10000]">
                               <WalletIcon className="h-4 w-4 text-white" />
                             </div>
                           </div>
@@ -1409,14 +1378,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* INTEREST */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Interest
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 ₹
                                 {(
                                   insightsData.monthlyInterestPayments || 0
@@ -1428,7 +1397,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-orange-50">
                               <PercentBadgeIcon className="h-4 w-4 text-orange-600" />
                             </div>
                           </div>
@@ -1436,14 +1405,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* TOTAL */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Finance Cost
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+                              <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
                                 ₹
                                 {(
                                   (insightsData.monthlyLoanEmi || 0) +
@@ -1459,7 +1428,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-violet-50">
                               <BuildingLibraryIcon className="h-4 w-4 text-violet-600" />
                             </div>
                           </div>
@@ -1468,20 +1437,20 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* ================= FORM ================= */}
 
-                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                      <div className="border border-gray-200 bg-white p-3">
                         {/* HEADER */}
 
-                        <div className="mb-5 flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50">
+                        <div className="mb-2 flex items-center gap-2">
+                          <div className="flex h-10 w-10 items-center justify-center bg-violet-50">
                             <BuildingLibraryIcon className="h-4 w-4 text-violet-600" />
                           </div>
 
                           <div>
-                            <h3 className="text-[18px] font-semibold text-gray-900">
+                            <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                               Tax & Financial Configuration
                             </h3>
 
-                            <p className="mt-1 text-[12px] text-gray-500">
+                            <p className="text-[11px] text-gray-500">
                               Configure tax liabilities & financing expenses
                             </p>
                           </div>
@@ -1489,7 +1458,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* GRID */}
 
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                           {[
                             {
                               label: "GST Percentage",
@@ -1535,21 +1504,21 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                           ].map((field) => (
                             <div
                               key={field.key}
-                              className="rounded-xl border border-gray-200 bg-white p-3"
+                              className="border border-gray-200 bg-white p-3"
                             >
-                              <label className="mb-2 block text-sm font-medium text-gray-700">
+                              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-500">
                                 {field.label}
                               </label>
 
                               <div className="relative">
                                 {field.prefix && (
-                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                     {field.prefix}
                                   </span>
                                 )}
 
                                 {field.suffix && (
-                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                     {field.suffix}
                                   </span>
                                 )}
@@ -1564,7 +1533,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                     })
                                   }
                                   placeholder="0"
-                                  className={`w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-sm outline-none transition-all duration-200 focus:border-red-300 focus:bg-white ${
+                                  className={`w-full border border-gray-200 bg-white py-1.5 text-[12px] outline-none transition-all duration-200 focus:border-[#b10000] ${
                                     field.prefix
                                       ? "pl-8 pr-3"
                                       : field.suffix
@@ -1584,15 +1553,15 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* ================= INSIGHTS ================= */}
 
-                      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-2 xl:grid-cols-3">
                         {/* TAX */}
 
-                        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
-                          <div className="flex items-start gap-3">
+                        <div className="border border-gray-200 bg-white p-3">
+                          <div className="flex items-start gap-2">
                             <DocumentTextIcon className="mt-0.5 h-4 w-4 text-blue-600" />
 
                             <div>
-                              <p className="text-sm font-semibold text-blue-900">
+                              <p className="text-[12px] font-semibold text-blue-900">
                                 GST Planning
                               </p>
 
@@ -1607,12 +1576,12 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* LOAN */}
 
-                        <div className="rounded-xl border border-orange-100 bg-orange-50 p-4">
-                          <div className="flex items-start gap-3">
+                        <div className="border border-gray-200 bg-white p-3">
+                          <div className="flex items-start gap-2">
                             <WalletIcon className="mt-0.5 h-4 w-4 text-orange-600" />
 
                             <div>
-                              <p className="text-sm font-semibold text-orange-900">
+                              <p className="text-[12px] font-semibold text-orange-900">
                                 Financing Health
                               </p>
 
@@ -1626,12 +1595,12 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* INSURANCE */}
 
-                        <div className="rounded-xl border border-violet-100 bg-violet-50 p-4">
-                          <div className="flex items-start gap-3">
+                        <div className="border border-violet-100 bg-violet-50 p-4">
+                          <div className="flex items-start gap-2">
                             <ShieldCheckIcon className="mt-0.5 h-4 w-4 text-violet-600" />
 
                             <div>
-                              <p className="text-sm font-semibold text-violet-900">
+                              <p className="text-[12px] font-semibold text-violet-900">
                                 Risk Protection
                               </p>
 
@@ -1649,20 +1618,20 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                   {/* ================= BUSINESS ASSUMPTIONS ================= */}
 
                   {insightsSection === "Business Assumptions" && (
-                    <div className="space-y-4">
+                    <div className="space-y-2">
                       {/* ================= KPI ================= */}
 
-                      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
                         {/* GROWTH */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Revenue Growth
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-600">
+                              <p className="mt-1 text-[17px] font-bold tracking-tight text-emerald-600">
                                 +{insightsData.expectedMonthlyGrowth || 0}%
                               </p>
 
@@ -1671,7 +1640,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-emerald-50">
                               <ArrowTrendingUpIcon className="h-4 w-4 text-emerald-600" />
                             </div>
                           </div>
@@ -1679,14 +1648,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* DELIVERY */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Delivery
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-blue-600">
+                              <p className="mt-1 text-[17px] font-bold tracking-tight text-blue-600">
                                 +{insightsData.expectedDeliveryGrowth || 0}%
                               </p>
 
@@ -1695,7 +1664,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-blue-50">
                               <TruckIcon className="h-4 w-4 text-blue-600" />
                             </div>
                           </div>
@@ -1703,14 +1672,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* WEEKEND */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Weekend Boost
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-violet-600">
+                              <p className="mt-1 text-[17px] font-bold tracking-tight text-violet-600">
                                 +{insightsData.weekendSalesIncrease || 0}%
                               </p>
 
@@ -1719,7 +1688,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-violet-50">
                               <RocketLaunchIcon className="h-4 w-4 text-violet-600" />
                             </div>
                           </div>
@@ -1727,14 +1696,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                         {/* SEASONAL */}
 
-                        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div className="border border-gray-200 bg-white p-3">
                           <div className="flex items-start justify-between">
                             <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                                 Seasonal
                               </p>
 
-                              <p className="mt-2 text-2xl font-bold tracking-tight text-pink-500">
+                              <p className="mt-1 text-[17px] font-bold tracking-tight text-pink-500">
                                 {insightsData.seasonalImpact || 0}%
                               </p>
 
@@ -1743,7 +1712,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                               </p>
                             </div>
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-pink-50">
+                            <div className="flex h-10 w-10 items-center justify-center bg-pink-50">
                               <CalendarDateRangeIcon className="h-4 w-4 text-pink-500" />
                             </div>
                           </div>
@@ -1752,34 +1721,34 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* ================= FORECAST ENGINE ================= */}
 
-                      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                      <div className="border border-gray-200 bg-white p-3">
                         {/* HEADER */}
 
-                        <div className="mb-5 flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000]">
+                        <div className="mb-2 flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="flex h-10 w-10 items-center justify-center bg-[#b10000]">
                               <SparklesIcon className="h-4 w-4 text-white" />
                             </div>
 
                             <div>
-                              <h3 className="text-[18px] font-semibold text-gray-900">
+                              <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                                 Business Forecast Engine
                               </h3>
 
-                              <p className="mt-1 text-[12px] text-gray-500">
+                              <p className="text-[11px] text-gray-500">
                                 Future growth & operational assumptions
                               </p>
                             </div>
                           </div>
 
-                          <div className="rounded-full bg-[#b10000]/10 px-3 py-1 text-[11px] font-semibold text-[#b10000]">
+                          <div className="bg-[#b10000]/10 px-3 py-1 text-[11px] font-semibold text-[#b10000]">
                             AI Forecast Active
                           </div>
                         </div>
 
                         {/* INPUT GRID */}
 
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                           {[
                             {
                               label: "Expected Monthly Growth %",
@@ -1818,13 +1787,13 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                             return (
                               <div
                                 key={field.key}
-                                className="rounded-xl border border-gray-200 bg-white p-3"
+                                className="border border-gray-200 bg-white p-3"
                               >
                                 {/* TOP */}
 
-                                <div className="mb-3 flex items-center gap-3">
+                                <div className="mb-3 flex items-center gap-2">
                                   <div
-                                    className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                                    className={`flex h-7 w-7 shrink-0 items-center justify-center ${
                                       field.color === "emerald"
                                         ? "bg-emerald-50"
                                         : field.color === "blue"
@@ -1848,7 +1817,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                                   </div>
 
                                   <div>
-                                    <label className="text-sm font-medium text-gray-800">
+                                    <label className="text-[12px] font-medium text-gray-800">
                                       {field.label}
                                     </label>
 
@@ -1889,7 +1858,7 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
                   "
                                   />
 
-                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                     %
                                   </span>
                                 </div>
@@ -1915,14 +1884,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                           {/* EXPANSION */}
 
-                          <div className="rounded-xl border border-gray-200 bg-white p-3 md:col-span-2 xl:col-span-1">
-                            <div className="mb-3 flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#b10000]">
+                          <div className="border border-gray-200 bg-white p-3 md:col-span-2 xl:col-span-1">
+                            <div className="mb-3 flex items-center gap-2">
+                              <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-[#b10000]">
                                 <BuildingOffice2Icon className="h-4 w-4 text-white" />
                               </div>
 
                               <div>
-                                <label className="text-sm font-medium text-gray-800">
+                                <label className="text-[12px] font-medium text-gray-800">
                                   Planned Expansion
                                 </label>
 
@@ -1976,14 +1945,14 @@ export default function InsightsSetupTab({ metrics, insightsData, setInsightsDat
 
                       {/* ================= AI INSIGHT ================= */}
 
-                      <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
-                        <div className="flex items-start gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500">
+                      <div className="border border-gray-200 bg-white p-3">
+                        <div className="flex items-start gap-2">
+                          <div className="flex h-10 w-10 items-center justify-center bg-emerald-500">
                             <SparklesIcon className="h-4 w-4 text-white" />
                           </div>
 
                           <div>
-                            <h4 className="text-sm font-semibold text-emerald-900">
+                            <h4 className="text-[12px] font-semibold text-emerald-900">
                               AI Forecast Analysis
                             </h4>
 

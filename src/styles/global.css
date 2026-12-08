@@ -26,3 +26,13 @@
   }
 }
 
+/* The app is square — the radius scale is zeroed in design/theme/theme.css.
+   Tailwind hardcodes the bare `rounded` utility instead of reading
+   --radius-*, so it has to be squared here. This sits after the Tailwind
+   import on purpose: same specificity, later in the cascade.
+
+   `rounded-full` is deliberately left alone — it is what keeps status dots,
+   avatars and the loading spinner circular, and a square spinner is a bug. */
+.rounded {
+  border-radius: 0;
+}

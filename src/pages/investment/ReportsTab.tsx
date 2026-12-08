@@ -7,6 +7,7 @@ import { ArrowDownTrayIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import { useAppSelector } from "@/store";
 import { fmtCategoryValue } from "./investmentCategories";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
 import { useGetInvestmentsWithMetricsQuery } from "@/store/api/investmentApi";
 
 const REPORT_TYPES = [
@@ -130,53 +131,82 @@ export default function ReportsTab() {
   const handlePrint = () => window.print();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <select value={reportType} onChange={(e) => setReportType(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-            {REPORT_TYPES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-          </select>
-          {reportType === "cashflow" && (
-            <select value={selectedProjectId ?? ""} onChange={(e) => setSelectedProjectId(Number(e.target.value))} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-              {withMetrics.map((w) => <option key={w.project.id} value={w.project.id}>{w.project.name}</option>)}
-            </select>
-          )}
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-1">
+          {REPORT_TYPES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setReportType(r.key)}
+              className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                reportType === r.key
+                  ? "border-[#b10000] bg-[#b10000] text-white"
+                  : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={handleExportPDF} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3.5 w-3.5" /> PDF</button>
-          <button type="button" onClick={handleExportExcel} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3.5 w-3.5" /> Excel</button>
-          <button type="button" onClick={handleExportCSV} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3.5 w-3.5" /> CSV</button>
-          <button type="button" onClick={handlePrint} className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000]"><PrinterIcon className="h-3.5 w-3.5" /> Print</button>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" onClick={handleExportPDF} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> PDF</button>
+          <button type="button" onClick={handleExportExcel} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> Excel</button>
+          <button type="button" onClick={handleExportCSV} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> CSV</button>
+          <button type="button" onClick={handlePrint} className="flex items-center gap-1 rounded-md bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000]"><PrinterIcon className="h-3 w-3" /> Print</button>
         </div>
       </div>
 
-      {loading && <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">Loading…</div>}
+      <Panel
+        title={reportTitle}
+        trailing={
+          <div className="flex items-center gap-2">
+            {reportType === "cashflow" && withMetrics.length > 0 && (
+              <select
+                value={selectedProjectId ?? ""}
+                onChange={(e) => setSelectedProjectId(Number(e.target.value))}
+                aria-label="Project"
+                className="rounded-md border border-gray-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-gray-700 outline-none focus:border-[#b10000] print:hidden"
+              >
+                {withMetrics.map((w) => <option key={w.project.id} value={w.project.id}>{w.project.name}</option>)}
+              </select>
+            )}
+            {!loading && rows.length > 0 && <Tally>{rows.length} rows</Tally>}
+          </div>
+        }
+      >
+        {loading && <SkeletonRows count={6} />}
 
-      {!loading && rows.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-[16px] font-bold text-gray-900">{reportTitle}</h3>
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+        {!loading && rows.length === 0 && (
+          <EmptyState title="No investment projects to report on yet." />
+        )}
+
+        {!loading && rows.length > 0 && (
+          <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="w-full text-[12px]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">{rowLabel}</th>
-                  {columns.map((c) => <th key={c} className="px-3 py-2 text-right">{c}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.label} className="border-t border-gray-100">
-                    <td className="px-4 py-2 font-medium text-gray-700">{r.label}</td>
-                    {r.values.map((v: any, i: number) => <td key={i} className="px-3 py-2 text-right text-gray-900">{cellValue(v, r.unit)}</td>)}
+              <table className="w-full text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">{rowLabel}</th>
+                    {columns.map((c) => <th key={c} className="px-3 py-1.5 text-right">{c}</th>)}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.label} className="border-t border-gray-100 transition-colors hover:bg-gray-50/70">
+                      <td className="px-3 py-1.5 font-semibold text-gray-800">{r.label}</td>
+                      {r.values.map((v: any, i: number) => (
+                        <td key={i} className="px-3 py-1.5 text-right tabular-nums text-gray-600">{cellValue(v, r.unit)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
-        </div>
-      )}
+        )}
+      </Panel>
     </div>
   );
 }

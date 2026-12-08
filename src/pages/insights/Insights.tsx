@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
-import { useTabFromQuery } from "@/hooks/useTabFromQuery";
+import { useTabParam } from "@/hooks/useTabParam";
 import { ASSUMPTION_FIELD_GROUPS } from "./assumptionFields";
 import { useFinanceAssumptions } from "./useFinanceAssumptions";
 import {
@@ -39,6 +39,7 @@ import {
   ReferenceLine,
 } from "recharts";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import TabStrip from "@/components/common/TabStrip";
 import {
   ArrowDownTrayIcon,
   ArrowPathIcon,
@@ -75,6 +76,7 @@ import {
   ShieldCheckIcon,
   ShoppingCartIcon,
   SparklesIcon,
+  Squares2X2Icon,
   TruckIcon,
   UsersIcon,
   ViewfinderCircleIcon,
@@ -83,7 +85,16 @@ import {
 } from "@heroicons/react/24/outline";
 import { notify } from "@/utils/notify";
 
+// Labels are pinned by Insights.characterisation.test.tsx — it finds each tab
+// by its text and each tab's content by a marker string. Renaming one here
+// means renaming it there.
 const tabs = ["Overview", "Insights Setup", "Financial Assumptions"];
+
+const TAB_ITEMS = [
+  { label: "Overview", icon: Squares2X2Icon },
+  { label: "Insights Setup", icon: WrenchIcon },
+  { label: "Financial Assumptions", icon: CurrencyRupeeIcon },
+];
 
 
 
@@ -92,9 +103,7 @@ export default function Insights() {
   const { user } = useAppSelector((s) => s.auth);
   const currentUser = user; // alias kept for existing code that uses currentUser
 
-  const [activeTab, setActiveTab] = useState("Overview");
-  // The Getting Started guide links straight to Insights Setup.
-  useTabFromQuery(tabs, setActiveTab);
+  const [activeTab, setActiveTab] = useTabParam(tabs, "Overview");
   const [staffData, setStaffData] = useState<any[]>([]);
 
   // Financial Assumptions: defaults, per-branch overrides and the save. The
@@ -358,59 +367,28 @@ export default function Insights() {
 
   return (
     <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
-      <div className="mx-auto flex h-full w-full flex-col gap-4 overflow-hidden">
-        {/* HEADER */}
-        <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <div className="absolute -right-10 -top-10 h-24 w-24 rounded-full bg-red-100/50 blur-3xl" />
-
-          <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            {/* LEFT */}
-
-            <div className="flex items-start gap-3">
-              {/* ICON */}
-
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000] shadow-sm">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        <div className="border border-gray-200 bg-white">
+          <div className="flex flex-col gap-2 px-3 py-2.5 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#b10000]">
                 <ChartBarIcon className="h-4 w-4 text-white" />
               </div>
-
-              {/* CONTENT */}
-
               <div>
-                {/* TITLE */}
-
-                <h1 className="text-[22px] font-black leading-none tracking-tight text-gray-900">
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
                   Insights
                 </h1>
-
-                {/* SUBTITLE */}
-
-                <p className="mt-1 text-[12px] text-gray-500">
-                  Restaurant operational analytics & expense intelligence
+                <p className="text-[11px] leading-tight text-gray-500">
+                  Restaurant operational analytics &amp; expense intelligence
                 </p>
               </div>
             </div>
 
-            {/* RIGHT */}
-
-            <div className="flex items-center gap-2">
-              {tabs.map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-all duration-200 ${
-                    activeTab === tab
-                      ? "bg-[#b10000] text-white shadow-sm"
-                      : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
+            <TabStrip tabs={TAB_ITEMS} value={activeTab} onChange={setActiveTab} />
           </div>
         </div>
-        {/* CONTENT */}
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+
+        <div className="min-h-0 flex-1 overflow-y-auto border border-gray-200 bg-white p-3">
           {/* OVERVIEW */}
           {activeTab === "Overview" && (
             <OverviewTab metrics={metrics} financeSummaryError={financeSummaryError} hasVendorInvoices={hasVendorInvoices} tableOps={tableOps} />

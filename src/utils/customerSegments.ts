@@ -23,8 +23,22 @@ export const SEGMENT_LABELS: Record<CustomerSegment, string> = {
   churned: "Churned",
 };
 
-export const SEGMENT_STYLES: Record<CustomerSegment, { bg: string; text: string }> = {
-  active: { bg: "bg-emerald-50", text: "text-emerald-700" },
-  at_risk: { bg: "bg-amber-50", text: "text-amber-700" },
-  churned: { bg: "bg-red-50", text: "text-red-700" },
+/**
+ * The colour each segment is drawn in.
+ *
+ * `dot` is the dense-dashboard convention — a small solid square beside a
+ * coloured label, so a list of thirty customers reads as one table rather than
+ * thirty tinted chips. `bg` is the older tinted-fill pair, kept because the
+ * WhatsApp bulk-send list still draws its segment as a filled chip; the two
+ * describe the same three colours, so a screen can move to `dot` on its own
+ * without the other changing appearance. Whichever a caller picks, `text` is
+ * the label colour.
+ */
+export const SEGMENT_STYLES: Record<
+  CustomerSegment,
+  { bg: string; text: string; dot: string }
+> = {
+  active: { bg: "bg-emerald-50", text: "text-emerald-700", dot: "bg-emerald-500" },
+  at_risk: { bg: "bg-amber-50", text: "text-amber-700", dot: "bg-amber-500" },
+  churned: { bg: "bg-red-50", text: "text-red-700", dot: "bg-red-500" },
 };

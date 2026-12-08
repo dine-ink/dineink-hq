@@ -59,6 +59,22 @@ function mockFetchBills() {
 const inList = () => within(screen.getByRole("table"));
 
 describe("Bills page", () => {
+  it("surfaces a failed load instead of showing an empty list", async () => {
+    // The catch used to return on abort and do nothing otherwise, so a failed
+    // request rendered "No bills found for this branch" — a wrong answer
+    // presented as a real one.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        json: () => Promise.resolve({ success: false, message: "Branch not found" }),
+      }),
+    );
+    renderWithProviders(<Bills />, { preloadedState: authenticatedState() });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Branch not found");
+  });
+
   it("renders the bill list with correctly computed revenue KPIs", async () => {
     mockFetchBills();
     renderWithProviders(<Bills />, { preloadedState: authenticatedState() });
@@ -101,8 +117,11 @@ describe("Bills page", () => {
 
     // Scope every remaining assertion to the detail drawer — the bill list
     // stays mounted behind it and shares some of the same rupee amounts.
-    const drawerHeading = await screen.findByText("Bill Details");
-    const drawer = drawerHeading.closest(".max-w-md") as HTMLElement;
+    //
+    // Found by its dialog role, not by `.closest(".max-w-md")`: that tied the
+    // test to a width class, so restyling the drawer broke it with nothing
+    // about the behaviour having changed.
+    const drawer = await screen.findByRole("dialog", { name: /bill details/i });
     const inDrawer = within(drawer);
 
     // Itemized "cart" lines — name, quantity, unit price, and computed total.

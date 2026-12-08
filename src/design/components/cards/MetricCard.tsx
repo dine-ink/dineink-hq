@@ -48,22 +48,22 @@ export function MetricCard({ label, value, sub, icon: Icon, status = "primary", 
   return (
     <Wrapper
       onClick={onClick}
-      className={`rounded-card border p-4 text-left ${s.border} ${s.bg} ${onClick ? "cursor-pointer transition hover:shadow-card-hover focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-200" : ""} ${className}`}
+      className={`border border-gray-200 bg-white px-2.5 py-2 text-left ${onClick ? "cursor-pointer transition hover:shadow-card-hover focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-200" : ""} ${className}`}
       {...(onClick ? { type: "button" } : {})}
     >
       <div className="flex items-start justify-between">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-label-wide text-gray-500">{label}</p>
-          <p className={`mt-2 text-[22px] font-bold tracking-tight ${s.text}`}>{value}</p>
+          <p className={`mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums ${s.text}`}>{value}</p>
         </div>
         {Icon && (
-          <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${s.iconBg}`}>
+          <div className={`flex h-7 w-7 shrink-0 items-center justify-center ${s.iconBg}`}>
             <Icon className={`h-3.5 w-3.5 ${s.iconText}`} />
           </div>
         )}
       </div>
       {(sub || trend) && (
-        <div className="mt-1 flex items-center gap-1 text-[11px] text-gray-500">
+        <div className="flex items-center gap-1 text-[10px] text-gray-500">
           {trend && <TrendIndicator {...trend} />}
           {sub}
         </div>

@@ -24,8 +24,7 @@ import { PlusIcon, ArrowPathIcon } from "@heroicons/react/24/outline";
 import type { BankTransactionEntry, ReconcileResult, TransactionType } from "./types";
 import { clampToToday, todayISO } from "@/utils/dates";
 import { nonNegative } from "@/utils/numberInput";
-
-const API_URL = import.meta.env.VITE_API_URL;
+import { Panel } from "@/components/common/dashboardUi";
 
 const todayStr = () => dayjs().format("YYYY-MM-DD");
 const monthAgoStr = () => dayjs().subtract(30, "day").format("YYYY-MM-DD");
@@ -78,6 +77,22 @@ export default function TransactionsTab() {
 
   const [createBankTransaction] = useCreateBankTransactionMutation();
   const [reconcileTransactions] = useReconcileTransactionsMutation();
+
+  // Derived from the rows already on screen — no extra endpoint. A statement
+  // with no money-in / money-out / net was making the reader add up a column
+  // of thirty figures by eye to answer the first question they have.
+  const totals = transactions.reduce(
+    (acc, t) => {
+      const amount = Number(t.amount) || 0;
+      if (t.type === "CREDIT") acc.credits += amount;
+      else acc.debits += amount;
+      if (t.reconciliationStatus === "UNMATCHED") acc.unmatched += 1;
+      return acc;
+    },
+    { credits: 0, debits: 0, unmatched: 0 },
+  );
+  const net = totals.credits - totals.debits;
+  const rupees = (v: number) => `₹${Math.round(Math.abs(v)).toLocaleString("en-IN")}`;
 
   const openAdd = () => {
     setForm(emptyForm);
@@ -136,13 +151,22 @@ export default function TransactionsTab() {
   };
 
   const columns: DataTableColumn<BankTransactionEntry>[] = [
-    { key: "date", header: "Date", render: (r) => dayjs(r.entryDate).format("DD MMM YYYY") },
+    {
+      key: "date",
+      header: "Date",
+      className: "tabular-nums whitespace-nowrap text-gray-500",
+      render: (r) => dayjs(r.entryDate).format("DD MMM YYYY"),
+    },
     { key: "desc", header: "Description", render: (r) => r.description || "—" },
+    // Right-aligned on fixed-width digits: this is a statement, and the whole
+    // point of reading one is scanning the amount column.
     {
       key: "amount",
       header: "Amount",
+      headerClassName: "text-right",
+      className: "text-right",
       render: (r) => (
-        <span className={`font-bold ${r.type === "CREDIT" ? "text-emerald-600" : "text-red-600"}`}>
+        <span className={`font-bold tabular-nums ${r.type === "CREDIT" ? "text-emerald-600" : "text-red-600"}`}>
           {r.type === "CREDIT" ? "+" : "−"}₹{Number(r.amount).toLocaleString("en-IN")}
         </span>
       ),
@@ -168,17 +192,17 @@ export default function TransactionsTab() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       {/* FILTERS + ACTIONS */}
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-col gap-2 border border-gray-200 bg-white px-3 py-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-wrap items-end gap-2">
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-gray-600">From</label>
-            <Input type="date" value={from} max={to || todayISO()} onChange={(e) => setFrom(clampToToday(e.target.value))} className="w-40" />
+            <label className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-gray-500">From</label>
+            <Input type="date" value={from} max={to || todayISO()} onChange={(e) => setFrom(clampToToday(e.target.value))} className="w-36" />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-gray-600">To</label>
-            <Input type="date" value={to} min={from || undefined} max={todayISO()} onChange={(e) => setTo(clampToToday(e.target.value))} className="w-40" />
+            <label className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-gray-500">To</label>
+            <Input type="date" value={to} min={from || undefined} max={todayISO()} onChange={(e) => setTo(clampToToday(e.target.value))} className="w-36" />
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -190,10 +214,43 @@ export default function TransactionsTab() {
           </Button>
         </div>
       </div>
-      <p className="text-[11px] text-gray-400">
-        Reconcile runs a best-effort amount + date match against your existing bills and vendor payments — it is not a
-        live bank-feed sync, just a helper to flag likely matches for review.
-      </p>
+
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="border border-gray-200 bg-white px-2.5 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Money In</p>
+          <p className="mt-1 text-[17px] font-bold leading-tight tabular-nums text-emerald-600">
+            {rupees(totals.credits)}
+          </p>
+        </div>
+        <div className="border border-gray-200 bg-white px-2.5 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Money Out</p>
+          <p className="mt-1 text-[17px] font-bold leading-tight tabular-nums text-red-600">
+            {rupees(totals.debits)}
+          </p>
+        </div>
+        <div className="border border-gray-200 bg-white px-2.5 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Net</p>
+          <p
+            className={`mt-1 text-[17px] font-bold leading-tight tabular-nums ${
+              net < 0 ? "text-red-600" : "text-gray-900"
+            }`}
+          >
+            {net < 0 ? "−" : ""}
+            {rupees(net)}
+          </p>
+        </div>
+        <div className="border border-gray-200 bg-white px-2.5 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Unmatched</p>
+          <p
+            className={`mt-1 text-[17px] font-bold leading-tight tabular-nums ${
+              totals.unmatched > 0 ? "text-amber-600" : "text-gray-900"
+            }`}
+          >
+            {totals.unmatched}
+          </p>
+          <p className="text-[10px] text-gray-500">of {transactions.length} entries</p>
+        </div>
+      </div>
 
       {reconcileResult && (
         <Alert variant="success" title="Reconciliation complete" onDismiss={() => setReconcileResult(null)}>
@@ -206,16 +263,22 @@ export default function TransactionsTab() {
         </Alert>
       )}
 
-      <DataTable
-        columns={columns}
-        rows={transactions} pageSize={10} rowNoun="transactions"
-        rowKey={(r) => r.id}
-        loading={loading}
-        error={error}
-        onRetry={refetch}
-        emptyTitle="No transactions in this date range"
-        emptyDescription="Add a manual entry, or widen the date range above."
-      />
+      <Panel title="Bank transactions">
+        <DataTable
+          columns={columns}
+          rows={transactions} pageSize={10} rowNoun="transactions"
+          rowKey={(r) => r.id}
+          loading={loading}
+          error={error}
+          onRetry={refetch}
+          emptyTitle="No transactions in this date range"
+          emptyDescription="Add a manual entry, or widen the date range above."
+        />
+        <p className="border-t border-gray-100 px-3 py-1.5 text-[10px] text-gray-400">
+          Reconcile runs a best-effort amount + date match against your existing bills and vendor payments — not a live
+          bank-feed sync, just a helper to flag likely matches for review.
+        </p>
+      </Panel>
 
       <Dialog
         open={dialog.isOpen}

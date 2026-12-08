@@ -15,6 +15,13 @@ import {
   ReferenceLine,
 } from "recharts";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { Skeleton } from "@/components/common/dashboardUi";
+import {
+  BanknotesIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/react/24/outline";
+import { compactNumber } from "@/utils/chartFormatters";
+
 
 export default function CashSessions() {
   const { from, to } = useAppSelector((s) => s.dateRange);
@@ -57,49 +64,38 @@ export default function CashSessions() {
   const sessionPager = usePagination(sorted, 10);
   if (loading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-red-500" />
-          <p className="text-[12px] text-gray-500">Loading cash sessions...</p>
+      <div className="space-y-2">
+        <Skeleton className="h-12 w-full" />
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
         </div>
+        <Skeleton className="h-80 w-full" />
+        <span className="sr-only">Loading cash sessions...</span>
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
-      <div className="mx-auto flex flex-col gap-3">
-        {/* HEADER */}
-        <div className="relative overflow-hidden rounded-md border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-emerald-100/40 blur-3xl" />
-          <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000] shadow-sm">
-                <svg
-                  className="h-5 w-5 text-white"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
-                  />
-                </svg>
+    <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        <div className="border border-gray-200 bg-white px-3 py-2.5">
+          <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#b10000]">
+                <BanknotesIcon className="h-4 w-4 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-black tracking-tight text-gray-900">
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
                   Cash Reconciliation
                 </h1>
-                <p className="mt-0.5 text-[13px] text-gray-500">
-                  Daily cash session open/close, differences and shortfall
-                  alerts
+                <p className="text-[11px] leading-tight text-gray-500">
+                  Daily cash session open/close, differences and shortfall alerts
                 </p>
               </div>
             </div>
-            <p className="text-[11px] text-gray-400">
+            <p className="text-[11px] tabular-nums text-gray-500">
               {from} → {to}
             </p>
           </div>
@@ -107,20 +103,8 @@ export default function CashSessions() {
 
         {/* ALERT */}
         {bigDiscrepancy.length > 0 && (
-          <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-            <svg
-              className="mt-0.5 h-5 w-5 shrink-0 text-red-500"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
+          <div className="flex items-start gap-2 border border-red-200 bg-red-50 px-4 py-3">
+            <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
             <div>
               <p className="text-[13px] font-bold text-red-700">
                 {bigDiscrepancy.length} session
@@ -139,7 +123,7 @@ export default function CashSessions() {
         )}
 
         {/* KPIs */}
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
           {[
             {
               label: "Total Sessions",
@@ -173,24 +157,26 @@ export default function CashSessions() {
               val: netDiff >= 0 ? "text-emerald-700" : "text-red-700",
             },
           ].map((k) => (
-            <div key={k.label} className={`rounded-xl border p-4 ${k.cls}`}>
+            <div key={k.label} className="border border-gray-200 bg-white px-2.5 py-2">
               <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                 {k.label}
               </p>
-              <p className={`mt-2 text-[22px] font-bold ${k.val}`}>{k.value}</p>
-              <p className="mt-1 text-[11px] text-gray-500">{k.sub}</p>
+              <p className={`mt-1 text-[17px] font-bold leading-tight tabular-nums ${k.val}`}>
+                {k.value}
+              </p>
+              <p className="text-[10px] text-gray-500">{k.sub}</p>
             </div>
           ))}
         </div>
 
         {/* CHARTS */}
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="border-b border-gray-100 px-4 py-3">
-              <h3 className="text-[15px] font-bold text-gray-900">
+        <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+          <div className="overflow-hidden border border-gray-200 bg-white">
+            <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                 Cash Difference Trend
               </h3>
-              <p className="mt-0.5 text-[11px] text-gray-500">
+              <p className="text-[10px] normal-case text-gray-500">
                 Positive = surplus · Negative = shortfall · Watch for patterns
               </p>
             </div>
@@ -213,6 +199,7 @@ export default function CashSessions() {
                       tick={{ fontSize: 10, fill: "#6b7280" }}
                       axisLine={false}
                       tickLine={false}
+                      tickFormatter={compactNumber}
                     />
                     <Tooltip
                       formatter={(v: any) =>
@@ -243,12 +230,12 @@ export default function CashSessions() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="border-b border-gray-100 px-4 py-3">
-              <h3 className="text-[15px] font-bold text-gray-900">
+          <div className="overflow-hidden border border-gray-200 bg-white">
+            <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                 Opening vs Closing Cash
               </h3>
-              <p className="mt-0.5 text-[11px] text-gray-500">
+              <p className="text-[10px] normal-case text-gray-500">
                 Daily cash flow comparison
               </p>
             </div>
@@ -271,6 +258,7 @@ export default function CashSessions() {
                       tick={{ fontSize: 10, fill: "#6b7280" }}
                       axisLine={false}
                       tickLine={false}
+                      tickFormatter={compactNumber}
                     />
                     <Tooltip
                       formatter={(v: any) =>
@@ -281,14 +269,12 @@ export default function CashSessions() {
                       dataKey="opening"
                       name="Opening"
                       fill="#3b82f6"
-                      radius={[3, 3, 0, 0]}
-                    />
+                                          />
                     <Bar
                       dataKey="closing"
                       name="Closing"
                       fill="#10b981"
-                      radius={[3, 3, 0, 0]}
-                    />
+                                          />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -301,12 +287,12 @@ export default function CashSessions() {
         </div>
 
         {/* SESSIONS TABLE */}
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="border-b border-gray-100 px-4 py-3">
-            <h3 className="text-[15px] font-bold text-gray-900">
+        <div className="overflow-hidden border border-gray-200 bg-white">
+          <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
               Session History
             </h3>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+            <p className="text-[10px] normal-case text-gray-500">
               All daily cash sessions with opening, expected and actual amounts
             </p>
           </div>
@@ -315,23 +301,26 @@ export default function CashSessions() {
             <table className="min-w-full text-[12px]">
               <thead className="bg-gray-50">
                 <tr className="border-b border-gray-100">
+                  {/* Money is right-aligned so expected and actual line up
+                      digit for digit — on a reconciliation table that
+                      comparison is the entire point. */}
                   {[
-                    "Date",
-                    "Opened By",
-                    "Open Time",
-                    "Close Time",
-                    "Opening ₹",
-                    "Expected ₹",
-                    "Actual ₹",
-                    "Difference",
-                    "Notes",
-                    "Status",
+                    { label: "Date" },
+                    { label: "Opened By" },
+                    { label: "Open Time" },
+                    { label: "Close Time" },
+                    { label: "Opening", money: true },
+                    { label: "Expected", money: true },
+                    { label: "Actual", money: true },
+                    { label: "Difference", money: true },
+                    { label: "Notes" },
+                    { label: "Status" },
                   ].map((h) => (
                     <th
-                      key={h}
-                      className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
+                      key={h.label}
+                      className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-500 ${h.money ? "text-right" : "text-left"}`}
                     >
-                      {h}
+                      {h.label}
                     </th>
                   ))}
                 </tr>
@@ -346,54 +335,56 @@ export default function CashSessions() {
                         key={s.id}
                         className={`border-b border-gray-50 transition hover:bg-gray-50/40 ${isBig ? "bg-red-50/60" : ""}`}
                       >
-                        <td className="px-4 py-2.5 font-semibold text-gray-900">
+                        <td className="px-3 py-1.5 font-semibold text-gray-900">
                           {dayjs(s.businessDate).format("DD MMM YYYY")}
                           {isBig && (
-                            <span className="ml-1.5 rounded-full bg-red-100 px-1.5 py-0.5 text-[8px] font-bold text-red-600">
+                            <span className="ml-1.5 bg-red-100 px-1.5 py-0.5 text-[8px] font-bold text-red-600">
                               ALERT
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 text-gray-600">
+                        <td className="px-3 py-1.5 text-gray-600">
                           {s.openedBy?.name || "—"}
                         </td>
-                        <td className="px-4 py-2.5 text-gray-500">
+                        <td className="px-3 py-1.5 text-gray-500">
                           {s.openedAt
                             ? dayjs(s.openedAt).format("h:mm A")
                             : "—"}
                         </td>
-                        <td className="px-4 py-2.5 text-gray-500">
+                        <td className="px-3 py-1.5 text-gray-500">
                           {s.closedAt
                             ? dayjs(s.closedAt).format("h:mm A")
                             : "—"}
                         </td>
-                        <td className="px-4 py-2.5 text-gray-700">
+                        <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
                           ₹{Number(s.openingCash || 0).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2.5 text-gray-700">
+                        <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
                           ₹{Number(s.expectedCash || 0).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2.5 font-semibold text-gray-900">
+                        <td className="px-3 py-1.5 text-right font-bold tabular-nums text-gray-900">
                           ₹
                           {Number(
                             s.actualCash || s.closingCash || 0,
                           ).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-1.5 text-right">
+                          {/* The one column where colour is real signal:
+                              surplus against shortfall. */}
                           <span
-                            className={`font-bold ${diff > 0 ? "text-emerald-600" : diff < 0 ? "text-red-600" : "text-gray-500"}`}
+                            className={`font-bold tabular-nums ${diff > 0 ? "text-emerald-700" : diff < 0 ? "text-red-700" : "text-gray-500"}`}
                           >
                             {diff === 0
                               ? "Balanced"
                               : `${diff > 0 ? "+" : ""}₹${diff.toLocaleString("en-IN")}`}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 max-w-[150px] truncate text-gray-500">
+                        <td className="px-3 py-1.5 max-w-[150px] truncate text-gray-500">
                           {s.notes || "—"}
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-1.5">
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${s.status === "CLOSED" ? "bg-emerald-50 text-emerald-600" : "bg-orange-50 text-orange-600"}`}
+                            className={`px-2.5 py-0.5 text-[10px] font-semibold ${s.status === "CLOSED" ? "bg-emerald-50 text-emerald-600" : "bg-orange-50 text-orange-600"}`}
                           >
                             {s.status || "OPEN"}
                           </span>
@@ -418,23 +409,23 @@ export default function CashSessions() {
                   <tr>
                     <td
                       colSpan={4}
-                      className="px-4 py-3 text-[12px] font-bold text-gray-900"
+                      className="px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-gray-600"
                     >
-                      TOTALS
+                      Totals · all {sessions.length} sessions
                     </td>
-                    <td className="px-4 py-3 text-[12px] font-bold text-gray-700">
+                    <td className="px-3 py-2 text-right text-[11px] font-bold tabular-nums text-gray-700">
                       ₹
                       {sessions
                         .reduce((s, r) => s + Number(r.openingCash || 0), 0)
                         .toLocaleString("en-IN")}
                     </td>
-                    <td className="px-4 py-3 text-[12px] font-bold text-gray-700">
+                    <td className="px-3 py-2 text-right text-[11px] font-bold tabular-nums text-gray-700">
                       ₹
                       {sessions
                         .reduce((s, r) => s + Number(r.expectedCash || 0), 0)
                         .toLocaleString("en-IN")}
                     </td>
-                    <td className="px-4 py-3 text-[12px] font-bold text-gray-900">
+                    <td className="px-3 py-2 text-right text-[11px] font-bold tabular-nums text-gray-900">
                       ₹
                       {sessions
                         .reduce(
@@ -445,8 +436,7 @@ export default function CashSessions() {
                         .toLocaleString("en-IN")}
                     </td>
                     <td
-                      className="px-4 py-3 text-[12px] font-bold"
-                      style={{ color: netDiff >= 0 ? "#059669" : "#dc2626" }}
+                      className={`px-3 py-2 text-right text-[11px] font-bold tabular-nums ${netDiff >= 0 ? "text-emerald-700" : "text-red-700"}`}
                     >
                       {netDiff >= 0 ? "+" : ""}₹
                       {netDiff.toLocaleString("en-IN")}

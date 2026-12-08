@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { useTabParam } from "@/hooks/useTabParam";
 import { useAppSelector } from "@/store";
 import {
   useGetWhatsAppTemplatesQuery,
   useGetWhatsAppLogsQuery,
 } from "@/store/api/whatsappApi";
-import { ChatBubbleLeftRightIcon } from "@heroicons/react/24/outline";
+import { ChatBubbleLeftRightIcon, PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import {
   PageContainer,
   PageHeader,
@@ -20,6 +21,7 @@ import SendWhatsAppDialog from "@/components/common/SendWhatsAppDialog";
 import TemplatesPanel, { type WhatsAppTemplate } from "./TemplatesPanel";
 import BulkSendPanel from "./BulkSendPanel";
 import TabStrip from "@/components/common/TabStrip";
+import { Panel } from "@/components/common/dashboardUi";
 
 const TABS = ["Bulk Send", "Templates", "Message Log"] as const;
 type Tab = (typeof TABS)[number];
@@ -57,6 +59,22 @@ const STATUS_CHIP: Record<WhatsAppMessageLog["status"], ChipStatus> = {
   FAILED: "danger",
 };
 
+/** How many log rows the page asks for. Also what the tiles are counted over. */
+const LOG_LIMIT = 200;
+
+/** A timestamp, or a dash — `new Date("nonsense")` renders "Invalid Date". */
+const logTime = (value: string) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? "—"
+    : d.toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+};
+
 function truncate(text: string, max = 60) {
   if (!text) return "—";
   return text.length > max ? `${text.slice(0, max)}…` : text;
@@ -72,7 +90,7 @@ export default function WhatsAppCenter() {
   const { user } = useAppSelector((s) => s.auth);
   const { selectedBranch } = useAppSelector((s) => s.branch);
 
-  const [activeTab, setActiveTab] = useState<Tab>("Bulk Send");
+  const [activeTab, setActiveTab] = useTabParam<Tab>(TABS, "Bulk Send");
   const [sendOpen, setSendOpen] = useState(false);
 
   /**
@@ -107,14 +125,22 @@ export default function WhatsAppCenter() {
     {
       restaurantId: user?.restaurantId as number,
       branchId: selectedBranch?.id,
-      limit: 200,
+      limit: LOG_LIMIT,
     },
     { skip: !user?.restaurantId },
   );
 
+  /**
+   * Counted over what was fetched, which is the most recent LOG_LIMIT rows —
+   * not the whole history. The tile said "all logged messages" underneath a
+   * figure that stops at the cap, so a restaurant with five thousand sends read
+   * "200". The label now says what the number is, and flags when it is a floor
+   * rather than a total.
+   */
   const total = logs.length;
   const sent = logs.filter((l) => l.status === "SENT").length;
   const failed = logs.filter((l) => l.status === "FAILED").length;
+  const atLimit = total >= LOG_LIMIT;
 
   const columns: DataTableColumn<WhatsAppMessageLog>[] = [
     {
@@ -125,7 +151,9 @@ export default function WhatsAppCenter() {
     {
       key: "templateType",
       header: "Template Type",
-      render: (row) => <StatusChip status="info">{TEMPLATE_LABEL[row.templateType] || row.templateType}</StatusChip>,
+      render: (row) => (
+        <span className="text-gray-600">{TEMPLATE_LABEL[row.templateType] || row.templateType}</span>
+      ),
     },
     {
       key: "message",
@@ -135,21 +163,24 @@ export default function WhatsAppCenter() {
     {
       key: "status",
       header: "Status",
-      render: (row) => <StatusChip status={STATUS_CHIP[row.status]}>{row.status}</StatusChip>,
+      render: (row) => (
+        <span
+          className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+            row.status === "SENT" ? "text-emerald-700" : "text-red-600"
+          }`}
+        >
+          <span
+            className={`h-2 w-2 shrink-0 ${row.status === "SENT" ? "bg-emerald-600" : "bg-red-600"}`}
+          />
+          {row.status}
+        </span>
+      ),
     },
     {
       key: "createdAt",
       header: "Sent At",
-      render: (row) => (
-        <span className="text-gray-500">
-          {new Date(row.createdAt).toLocaleString("en-IN", {
-            day: "numeric",
-            month: "short",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </span>
-      ),
+      className: "whitespace-nowrap tabular-nums text-gray-500",
+      render: (row) => logTime(row.createdAt),
     },
   ];
 
@@ -160,7 +191,22 @@ export default function WhatsAppCenter() {
         title="WhatsApp Center"
         subtitle="Demo mode — messages sent here are logged for records only, not actually delivered over WhatsApp yet"
         actions={
-          <TabStrip tabs={TABS} value={activeTab} onChange={setActiveTab} />
+          <div className="flex flex-wrap items-center gap-2">
+            <TabStrip tabs={TABS} value={activeTab} onChange={setActiveTab} />
+            {/* This dialog was mounted with no way to open it — `sendOpen`
+                started false and `setSendOpen` was only ever called by its own
+                onClose. The comment at the top of this file described a
+                "generic Send Message entry point", and the log's empty state
+                told people to use a button that was not on the page. */}
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<PaperAirplaneIcon className="h-3.5 w-3.5" />}
+              onClick={() => setSendOpen(true)}
+            >
+              Send Message
+            </Button>
+          </div>
         }
       />
 
@@ -175,19 +221,26 @@ export default function WhatsAppCenter() {
           <LoadingOverlay label="Loading WhatsApp message log..." />
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-              <MetricCard label="Total Messages" value={total} sub="all logged messages" status="info" />
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
+              <MetricCard
+                label={atLimit ? `Messages (latest ${LOG_LIMIT})` : "Total Messages"}
+                value={atLimit ? `${total}+` : total}
+                sub={atLimit ? `the cap — older messages are not counted` : "all logged messages"}
+                status="info"
+              />
               <MetricCard label="Sent" value={sent} sub="mock-delivered successfully" status="success" />
               <MetricCard label="Failed" value={failed} sub="mock-send failures" status="danger" />
             </div>
 
-            <div className="overflow-hidden rounded-card border border-surface-border bg-surface-card shadow-card">
-              <div className="border-b border-surface-border px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">Message Log</h3>
-                <p className="mt-0.5 text-[11px] text-gray-500">
-                  Most recent 200 messages for {selectedBranch?.id ? "this branch" : "all branches"}
-                </p>
-              </div>
+            <Panel
+              title="Message Log"
+              trailing={
+                <span className="text-[10px] text-gray-500">
+                  Most recent {LOG_LIMIT} messages for{" "}
+                  {selectedBranch?.id ? "this branch" : "all branches"}
+                </span>
+              }
+            >
               <DataTable
                 columns={columns}
                 rows={logs} pageSize={10} rowNoun="messages"
@@ -195,9 +248,9 @@ export default function WhatsAppCenter() {
                 error={error}
                 onRetry={() => refetchLogs()}
                 emptyTitle="No WhatsApp messages yet"
-                emptyDescription="Messages sent from Customers, bulk sends, or the Send Single Message button will show up here."
+                emptyDescription="Messages sent from the Customers page, a bulk send, or the Send Message button above will show up here."
               />
-            </div>
+            </Panel>
           </>
         )
       )}

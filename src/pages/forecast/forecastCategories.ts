@@ -64,9 +64,23 @@ export const MODEL_OPTIONS = [
   { key: "SEASONAL", label: "Seasonal" },
 ];
 
-export const CONFIDENCE_STYLES: Record<string, { bg: string; text: string; border: string; dot: string }> = {
-  high: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
-  medium: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200", dot: "bg-amber-500" },
-  low: { bg: "bg-red-50", text: "text-red-700", border: "border-red-200", dot: "bg-red-500" },
+/**
+ * Confidence as a signal, not a fill — a dot and coloured text, so a table of
+ * branches stays white instead of carrying a column of tinted pills.
+ */
+export const CONFIDENCE_STYLES: Record<string, { text: string; dot: string }> = {
+  high: { text: "text-emerald-700", dot: "bg-emerald-600" },
+  medium: { text: "text-amber-700", dot: "bg-amber-500" },
+  low: { text: "text-red-700", dot: "bg-red-600" },
 };
+
+export const confidenceOf = (confidence: string | undefined) =>
+  CONFIDENCE_STYLES[confidence ?? ""] || CONFIDENCE_STYLES.low;
+
+/** Growth and variance read green when positive, red when negative. */
+export const signedText = (value: number | null | undefined) =>
+  value == null ? "text-gray-500" : value >= 0 ? "text-emerald-700" : "text-red-700";
+
+export const fmtSignedPercentage = (value: number | null | undefined, digits = 1) =>
+  value == null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(digits)}%`;
 

@@ -23,15 +23,16 @@ import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import { useAppSelector } from "@/store";
 import { Button } from "@/design/components/buttons";
 import { useOnboarding } from "./OnboardingProvider";
+import { CHAPTERS } from "./tasks";
 
 /**
  * The first-run tutorial — the "how to play" screens a game shows once before
  * handing over the controls.
  *
  * Shown the first time the dashboard opens with a set-up restaurant, and again
- * on request from the quest log. Four short slides: what DineInk is, how the
+ * on request from the guide. Four short slides: what DineInk is, how the
  * shell works (the three things people miss: the global date range, the branch
- * picker, the account menu), how the quest log works, and a call to start.
+ * picker, the account menu), how the guide works, and a call to start.
  */
 export function WelcomeTour() {
   const ctx = useOnboarding();
@@ -43,16 +44,16 @@ const SLIDE_COUNT = 4;
 
 function WelcomeTourDialog() {
   const ctx = useOnboarding()!;
-  const { progress, finishWelcome, goToQuest, openDrawer } = ctx;
+  const { progress, finishWelcome, goToTask, openDrawer } = ctx;
   const { user } = useAppSelector((s) => s.auth);
   const [slide, setSlide] = useState(0);
 
   const firstName = (user?.name || "").trim().split(/\s+/)[0] || "there";
-  const levelOne = progress.levels[0];
+  const chapterOne = progress.chapters[0];
 
-  const startFirstQuest = () => {
+  const startFirstTask = () => {
     finishWelcome();
-    if (progress.nextQuest) goToQuest(progress.nextQuest);
+    if (progress.nextTask) goToTask(progress.nextTask);
     else openDrawer();
   };
 
@@ -93,7 +94,7 @@ function WelcomeTourDialog() {
                   <DialogTitle className="mt-1 text-[22px] font-black tracking-tight">
                     {slide === 0 && `Welcome to DineInk, ${firstName}`}
                     {slide === 1 && "Finding your way around"}
-                    {slide === 2 && "Your quest log"}
+                    {slide === 2 && "How the guide works"}
                     {slide === 3 && "Ready when you are"}
                   </DialogTitle>
                 </div>
@@ -103,8 +104,8 @@ function WelcomeTourDialog() {
               <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 text-[13px] leading-6 text-gray-700">
                 {slide === 0 && <SlideWelcome />}
                 {slide === 1 && <SlideShell />}
-                {slide === 2 && <SlideQuests levelOne={levelOne} />}
-                {slide === 3 && <SlideStart nextTitle={progress.nextQuest?.title ?? null} />}
+                {slide === 2 && <SlideTasks chapterOne={chapterOne} />}
+                {slide === 3 && <SlideStart nextTitle={progress.nextTask?.title ?? null} />}
               </div>
 
               {/* Footer */}
@@ -113,7 +114,7 @@ function WelcomeTourDialog() {
                   {Array.from({ length: SLIDE_COUNT }, (_, i) => (
                     <span
                       key={i}
-                      className={`h-1.5 rounded-full transition-all ${
+                      className={`h-1.5 transition-all ${
                         i === slide ? "w-5 bg-primary-600" : "w-1.5 bg-gray-300"
                       }`}
                     />
@@ -145,10 +146,10 @@ function WelcomeTourDialog() {
                       </Button>
                       <Button
                         size="sm"
-                        onClick={startFirstQuest}
+                        onClick={startFirstTask}
                         rightIcon={<ArrowRightIcon className="h-3.5 w-3.5" />}
                       >
-                        {progress.nextQuest ? "Start the next quest" : "Open quest log"}
+                        {progress.nextTask ? "Start the next task" : "Open the guide"}
                       </Button>
                     </>
                   )}
@@ -174,8 +175,8 @@ function SlideWelcome() {
       <div className="flex items-start gap-3 rounded-xl border border-success-200 bg-success-50 px-4 py-3">
         <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-success-600" aria-hidden="true" />
         <div className="text-success-800">
-          <p className="font-bold">Quest 1 complete: your restaurant is set up.</p>
-          <p className="text-[12px]">+100 XP. That was the hardest part.</p>
+          <p className="font-bold">Task 1 complete: your restaurant is set up.</p>
+          <p className="text-[12px]">+100 pts. That was the hardest part.</p>
         </div>
       </div>
       <p className="mt-4">
@@ -184,7 +185,7 @@ function SlideWelcome() {
       </p>
       <p className="mt-2">
         It gets sharper the more it knows. Right now it knows your menu and your branch. The
-        next few quests teach it your tables, costs, team and expenses — after that, every
+        next few tasks teach it your tables, costs, team and expenses — after that, every
         screen shows real figures instead of zeros.
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -242,42 +243,45 @@ function SlideShell() {
   );
 }
 
-function SlideQuests({ levelOne }: { levelOne?: { quests: { id: string; title: string; xp: number; done: boolean | null }[]; name: string } }) {
+function SlideTasks({ chapterOne }: { chapterOne?: { tasks: { id: string; title: string; points: number; done: boolean | null }[]; name: string } }) {
   return (
     <div>
       <p>
-        Setup is a set of <strong>quests</strong> grouped into four <strong>levels</strong>.
-        Each quest is one thing to enter, worth XP. Finish a level and you earn a rank.
+        The guide is a set of <strong>tasks</strong> grouped into {CHAPTERS.length}{" "}
+        <strong>chapters</strong>, each worth pts. Finish a chapter and you earn a badge. Three kinds of
+        task: <strong>Setup</strong> (enter something), <strong>Explore</strong> (open a screen
+        or tab), <strong>Learn</strong> (a two-minute lesson on a number, with one question).
       </p>
       <ul className="mt-3 space-y-1.5 text-[12px] text-gray-600">
         <li className="flex gap-2">
           <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
           <span>
-            Quests tick themselves off <strong>when the data appears</strong> — there is nothing
-            to mark done. Add a table on Shops and the quest completes.
+            Setup and Explore tasks tick themselves off <strong>when the data appears</strong> or
+            the screen opens — there is nothing to mark done. Learn tasks complete when you
+            answer their question.
           </span>
         </li>
         <li className="flex gap-2">
           <ArrowRightIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
           <span>
-            <strong>Start quest</strong> opens the right page and pins the steps at the top so
+            <strong>Start task</strong> opens the right page and pins the steps at the top so
             you never have to remember what comes next.
           </span>
         </li>
         <li className="flex gap-2">
           <MapIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
           <span>
-            The progress ring in the top bar opens the full quest log from any page.
+            The progress ring in the top bar opens the full guide from any page.
           </span>
         </li>
       </ul>
-      {levelOne && (
+      {chapterOne && (
         <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-3">
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">
-            Level 1 · {levelOne.name}
+            Chapter 1 · {chapterOne.name}
           </p>
           <ul className="mt-2 space-y-1.5">
-            {levelOne.quests.map((q) => (
+            {chapterOne.tasks.map((q) => (
               <li key={q.id} className="flex items-center gap-2 text-[12px]">
                 {q.done ? (
                   <CheckCircleIcon className="h-4 w-4 text-success-600" aria-hidden="true" />
@@ -285,7 +289,7 @@ function SlideQuests({ levelOne }: { levelOne?: { quests: { id: string; title: s
                   <span className="h-4 w-4 rounded-full border-2 border-gray-300" aria-hidden="true" />
                 )}
                 <span className={q.done ? "text-gray-500 line-through" : "text-gray-800"}>{q.title}</span>
-                <span className="ml-auto text-[10px] font-bold text-primary-700">+{q.xp} XP</span>
+                <span className="ml-auto text-[10px] font-bold text-primary-700">+{q.points} pts</span>
               </li>
             ))}
           </ul>
@@ -299,11 +303,12 @@ function SlideStart({ nextTitle }: { nextTitle: string | null }) {
   return (
     <div>
       <p>
-        Twenty minutes across the first two levels is enough for Insights, Cash Flow and the
-        AI advisor to start telling you things you did not know about your own restaurant.
+        Twenty minutes across the first two chapters is enough for Insights, Cash Flow and the
+        AI advisor to start telling you things you did not know about your own restaurant. The
+        later chapters walk every screen and every number in the product.
       </p>
       <p className="mt-2">
-        You can stop at any point — progress is remembered, and the quest log is always one
+        You can stop at any point — progress is remembered, and the guide is always one
         click away in the top bar.
       </p>
       {nextTitle && (

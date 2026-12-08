@@ -13,35 +13,34 @@ import {
   Tooltip,
   Legend,
   Cell,
+  ReferenceLine,
 } from "recharts";
 import { tooltipFormatter } from "@/utils/chartFormatters";
 import { useAppSelector } from "@/store";
 import { useGetBudgetVarianceRangesQuery } from "@/store/api/budgetsApi";
-import { fyMonths, MONTH_NAMES } from "./budgetCategories";
+import { fmtCategoryValue, fyMonths, MONTH_NAMES } from "./budgetCategories";
+import { Panel, Skeleton } from "@/components/common/dashboardUi";
+import { SegmentButton, Segmented } from "@/components/common/dashboardUi";
+import { compactNumber } from "@/utils/chartFormatters";
 
 const TICK = { fontSize: 10, fill: "#6b7280" };
-const CHART_CARD = "overflow-hidden rounded-xl border border-gray-200 bg-white p-3 shadow-sm";
 
 type ChartMode = "line" | "bar" | "area";
 
-const CHART_COMPONENTS: Record<ChartMode, any> = { line: LineChart, bar: BarChart, area: AreaChart };
-
-function TrendChart({ mode, data, dataKey, color, name }: { mode: ChartMode; data: any[]; dataKey: string; color: string; name: string }) {
-  const Chart = CHART_COMPONENTS[mode];
-  return (
-    <ResponsiveContainer width="100%" height={220}>
-      <Chart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-        <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
-        <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v)} />
-        <Tooltip />
-        {mode === "line" && <Line type="monotone" dataKey={dataKey} name={name} stroke={color} strokeWidth={2} dot={false} />}
-        {mode === "bar" && <Bar dataKey={dataKey} name={name} fill={color} radius={[4, 4, 0, 0]} />}
-        {mode === "area" && <Area type="monotone" dataKey={dataKey} name={name} stroke={color} fill={color} fillOpacity={0.2} />}
-      </Chart>
-    </ResponsiveContainer>
-  );
-}
+/**
+ * The four monthly cost/profit lines, drawn together.
+ *
+ * These were four separate single-series charts stacked down the page — ~900px
+ * that could not be read against each other. One chart with four series is both
+ * shorter and answers the question the four separately could not: how the
+ * costs move relative to revenue over the year.
+ */
+const TREND_SERIES = [
+  { key: "revenueActual", name: "Revenue", color: "#b10000" },
+  { key: "operatingExpensesActual", name: "Operating Expenses", color: "#f97316" },
+  { key: "ebitdaActual", name: "EBITDA", color: "#10b981" },
+  { key: "foodCostActual", name: "Food Cost", color: "#8b5cf6" },
+];
 
 export default function BudgetCharts({ budget }: { budget: any }) {
   const { user } = useAppSelector((s) => s.auth);
@@ -89,83 +88,116 @@ export default function BudgetCharts({ budget }: { budget: any }) {
 
   if (!budget) return null;
 
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+        <Skeleton className="h-56 " />
+        <Skeleton className="h-56 " />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h4 className="text-[13px] font-bold text-gray-900">Charts — FY{budget.financialYear}</h4>
-        <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-          {(["line", "bar", "area"] as ChartMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMode(m)}
-              className={`rounded-lg px-3 py-1 text-[11px] font-semibold capitalize transition ${
-                mode === m ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-2">
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+        <Panel title={`Budget vs Actual — Revenue · FY${budget.financialYear}`} bodyClass="p-2">
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
+              <Tooltip formatter={tooltipFormatter((v) => fmtCategoryValue(v, "currency"))} />
+              <Legend wrapperStyle={{ fontSize: 10 }} />
+              <Bar dataKey="revenueBudget" name="Budget" fill="#9ca3af" />
+              <Bar dataKey="revenueActual" name="Actual" fill="#b10000" />
+            </BarChart>
+          </ResponsiveContainer>
+        </Panel>
+
+        <Panel title="Monthly Variance % — Revenue" bodyClass="p-2">
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v) => `${v}%`} />
+              <Tooltip formatter={tooltipFormatter((v) => `${v.toFixed(1)}%`)} />
+              <ReferenceLine y={0} stroke="#d1d5db" />
+              <Bar dataKey="revenueVariancePercentage" name="Variance %" >
+                {monthly.map((d, i) => (
+                  <Cell key={i} fill={d.revenueVariancePercentage >= 0 ? "#10b981" : "#ef4444"} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </Panel>
       </div>
 
-      {loading ? (
-        <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">Loading charts…</div>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          <div className={CHART_CARD}>
-            <p className="mb-2 text-[11px] font-bold text-gray-700">Budget vs Actual — Revenue</p>
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
-                <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v)} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="revenueBudget" name="Budget" fill="#9ca3af" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="revenueActual" name="Actual" fill="#b10000" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className={CHART_CARD}>
-            <p className="mb-2 text-[11px] font-bold text-gray-700">Monthly Variance % — Revenue</p>
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
-                <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={(v) => `${v}%`} />
-                <Tooltip formatter={tooltipFormatter((v) => `${v.toFixed(1)}%`)} />
-                <Bar dataKey="revenueVariancePercentage" name="Variance %" radius={[4, 4, 0, 0]}>
-                  {monthly.map((d, i) => (
-                    <Cell key={i} fill={d.revenueVariancePercentage >= 0 ? "#10b981" : "#ef4444"} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className={CHART_CARD}>
-            <p className="mb-2 text-[11px] font-bold text-gray-700">Revenue Trend</p>
-            <TrendChart mode={mode} data={monthly} dataKey="revenueActual" color="#b10000" name="Revenue" />
-          </div>
-
-          <div className={CHART_CARD}>
-            <p className="mb-2 text-[11px] font-bold text-gray-700">Expense Trend</p>
-            <TrendChart mode={mode} data={monthly} dataKey="operatingExpensesActual" color="#f97316" name="Operating Expenses" />
-          </div>
-
-          <div className={CHART_CARD}>
-            <p className="mb-2 text-[11px] font-bold text-gray-700">EBITDA Trend</p>
-            <TrendChart mode={mode} data={monthly} dataKey="ebitdaActual" color="#10b981" name="EBITDA" />
-          </div>
-
-          <div className={CHART_CARD}>
-            <p className="mb-2 text-[11px] font-bold text-gray-700">Food Cost Trend</p>
-            <TrendChart mode={mode} data={monthly} dataKey="foodCostActual" color="#8b5cf6" name="Food Cost" />
-          </div>
-        </div>
-      )}
+      <Panel
+        title="Monthly Trends"
+        bodyClass="p-2"
+        trailing={
+          <Segmented>
+            {(["line", "bar", "area"] as ChartMode[]).map((m) => (
+              <SegmentButton key={m} active={mode === m} onClick={() => setMode(m)}>
+                <span className="capitalize">{m}</span>
+              </SegmentButton>
+            ))}
+          </Segmented>
+        }
+      >
+        <ResponsiveContainer width="100%" height={260}>
+          {mode === "line" ? (
+            <LineChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
+              <Tooltip formatter={tooltipFormatter((v) => fmtCategoryValue(v, "currency"))} />
+              <Legend wrapperStyle={{ fontSize: 10 }} />
+              {TREND_SERIES.map((s) => (
+                <Line
+                  key={s.key}
+                  type="monotone"
+                  dataKey={s.key}
+                  name={s.name}
+                  stroke={s.color}
+                  strokeWidth={2}
+                  dot={false}
+                />
+              ))}
+            </LineChart>
+          ) : mode === "area" ? (
+            <AreaChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
+              <Tooltip formatter={tooltipFormatter((v) => fmtCategoryValue(v, "currency"))} />
+              <Legend wrapperStyle={{ fontSize: 10 }} />
+              {TREND_SERIES.map((s) => (
+                <Area
+                  key={s.key}
+                  type="monotone"
+                  dataKey={s.key}
+                  name={s.name}
+                  stroke={s.color}
+                  fill={s.color}
+                  fillOpacity={0.15}
+                />
+              ))}
+            </AreaChart>
+          ) : (
+            <BarChart data={monthly} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="month" tick={TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={compactNumber} />
+              <Tooltip formatter={tooltipFormatter((v) => fmtCategoryValue(v, "currency"))} />
+              <Legend wrapperStyle={{ fontSize: 10 }} />
+              {TREND_SERIES.map((s) => (
+                <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} />
+              ))}
+            </BarChart>
+          )}
+        </ResponsiveContainer>
+      </Panel>
     </div>
   );
 }

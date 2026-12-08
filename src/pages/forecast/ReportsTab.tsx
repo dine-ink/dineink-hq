@@ -7,6 +7,7 @@ import { ArrowDownTrayIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import { useAppSelector } from "@/store";
 import { fmtCategoryValue, MODEL_OPTIONS, PERIOD_OPTIONS } from "./forecastCategories";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
 import {
   useGetBranchRankingQuery,
   useGetForecastAccuracyQuery,
@@ -29,13 +30,19 @@ const localDateStr = (iso: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export default function ReportsTab() {
+export default function ReportsTab({
+  scope,
+  period,
+  model,
+}: {
+  scope: "branch" | "restaurant";
+  period: string;
+  model: string;
+}) {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
 
   const [reportType, setReportType] = useState("summary");
-  const [period, setPeriod] = useState("NEXT_MONTH");
-  const [model, setModel] = useState("HISTORICAL_TREND");
 
   /**
    * Three report shapes over three endpoints. Each query is skipped unless its
@@ -47,7 +54,8 @@ export default function ReportsTab() {
    * them no longer re-runs work the app has already done.
    */
   const restaurantId = user?.restaurantId as number;
-  const branchId = selectedBranch?.id;
+  const branchId = scope === "branch" ? selectedBranch?.id : undefined;
+  const scopeLabel = scope === "branch" ? (selectedBranch?.name ?? "This branch") : "Restaurant-wide";
   const off = !restaurantId;
 
   const ranking = useGetBranchRankingQuery(
@@ -84,7 +92,7 @@ export default function ReportsTab() {
       return {
         columns: ["Average Accuracy %", "Sample Size"],
         rows: (accuracy.data?.kpiAccuracy || []).map((k: any) => ({ label: k.label, unit: "percentage", values: [`${k.averageAccuracyPercentage.toFixed(1)}%`, String(k.sampleSize)] })),
-        subtitle: `${selectedBranch?.name || "Restaurant-wide"} · ${accuracy.data?.completedForecastCount ?? 0} completed forecast(s)`,
+        subtitle: `${scopeLabel} · ${accuracy.data?.completedForecastCount ?? 0} completed forecast(s)`,
       };
     }
     const keyFilter = reportType === "revenue" ? REVENUE_KEYS : reportType === "profit" ? PROFIT_KEYS : null;
@@ -95,9 +103,9 @@ export default function ReportsTab() {
         label: k.label, unit: k.unit,
         values: [fmtCategoryValue(k.baseline, k.unit), fmtCategoryValue(k.predicted, k.unit), k.variancePercentage != null ? `${k.variancePercentage.toFixed(1)}%` : "—", k.achievementPercentage != null ? `${k.achievementPercentage.toFixed(0)}%` : "—"],
       })),
-      subtitle: `${selectedBranch?.name || "Restaurant-wide"} · ${PERIOD_OPTIONS.find((p) => p.key === period)?.label} · ${forecast.data ? `${localDateStr(forecast.data.targetStartDate)} to ${localDateStr(forecast.data.targetEndDate)}` : ""} · ${MODEL_OPTIONS.find((m) => m.key === (forecast.data?.modelUsed || model))?.label}`,
+      subtitle: `${scopeLabel} · ${PERIOD_OPTIONS.find((p) => p.key === period)?.label} · ${forecast.data ? `${localDateStr(forecast.data.targetStartDate)} to ${localDateStr(forecast.data.targetEndDate)}` : ""} · ${MODEL_OPTIONS.find((m) => m.key === (forecast.data?.modelUsed || model))?.label}`,
     };
-  }, [reportType, period, model, selectedBranch?.name, ranking.data, accuracy.data, forecast.data]);
+  }, [reportType, period, model, scopeLabel, ranking.data, accuracy.data, forecast.data]);
 
   const reportTitle = REPORT_TYPES.find((r) => r.key === reportType)?.label || "Forecast Report";
 
@@ -141,69 +149,70 @@ export default function ReportsTab() {
   const handlePrint = () => window.print();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <select value={reportType} onChange={(e) => setReportType(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-            {REPORT_TYPES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-          </select>
-          {reportType !== "accuracy" && (
-            <>
-              <select value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-                {PERIOD_OPTIONS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-              </select>
-              <select value={model} onChange={(e) => setModel(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-                {MODEL_OPTIONS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-              </select>
-            </>
-          )}
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-1">
+          {REPORT_TYPES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setReportType(r.key)}
+              className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                reportType === r.key
+                  ? "border-[#b10000] bg-[#b10000] text-white"
+                  : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={handleExportPDF} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> PDF
-          </button>
-          <button type="button" onClick={handleExportExcel} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> Excel
-          </button>
-          <button type="button" onClick={handleExportCSV} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> CSV
-          </button>
-          <button type="button" onClick={handlePrint} className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000]">
-            <PrinterIcon className="h-3.5 w-3.5" /> Print
-          </button>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" onClick={handleExportPDF} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> PDF</button>
+          <button type="button" onClick={handleExportExcel} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> Excel</button>
+          <button type="button" onClick={handleExportCSV} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> CSV</button>
+          <button type="button" onClick={handlePrint} className="flex items-center gap-1 rounded-md bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000]"><PrinterIcon className="h-3 w-3" /> Print</button>
         </div>
       </div>
 
-      {loading && <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">Loading…</div>}
+      <Panel
+        title={reportTitle}
+        trailing={!loading && rows.length > 0 ? <Tally>{rows.length} rows</Tally> : undefined}
+      >
+        <p className="border-b border-gray-100 px-3 py-1.5 text-[10px] text-gray-500">{subtitle}</p>
 
-      {!loading && rows.length > 0 && (
-        <div className="space-y-3">
-          <div>
-            <h3 className="text-[16px] font-bold text-gray-900">{reportTitle}</h3>
-            <p className="text-[12px] text-gray-500">{subtitle}</p>
-          </div>
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+        {loading && <SkeletonRows count={6} />}
+
+        {!loading && rows.length === 0 && (
+          <EmptyState title="Nothing to report for this type, scope and period." />
+        )}
+
+        {!loading && rows.length > 0 && (
+          <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="w-full text-[12px]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">KPI</th>
-                  {columns.map((c) => <th key={c} className="px-3 py-2 text-right">{c}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.label} className="border-t border-gray-100">
-                    <td className="px-4 py-2 font-medium text-gray-700">{r.label}</td>
-                    {r.values.map((v: string, i: number) => <td key={i} className="px-3 py-2 text-right text-gray-900">{v}</td>)}
+              <table className="w-full text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">KPI</th>
+                    {columns.map((c) => <th key={c} className="px-3 py-1.5 text-right">{c}</th>)}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.label} className="border-t border-gray-100 transition-colors hover:bg-gray-50/70">
+                      <td className="px-3 py-1.5 font-semibold text-gray-800">{r.label}</td>
+                      {r.values.map((v: string, i: number) => (
+                        <td key={i} className="px-3 py-1.5 text-right tabular-nums text-gray-600">{v}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
-        </div>
-      )}
+        )}
+      </Panel>
     </div>
   );
 }

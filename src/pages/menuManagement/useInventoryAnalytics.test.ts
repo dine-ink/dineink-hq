@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { useInventoryAnalytics } from "./useInventoryAnalytics";
+import {
+  TURNOVER_NOT_COMPUTABLE,
+  formatTurnover,
+  formatUsagePct,
+  useInventoryAnalytics,
+  usageShares,
+} from "./useInventoryAnalytics";
 
 /**
  * The arithmetic behind Menu Management, tested without rendering it.
@@ -73,12 +79,14 @@ describe("useInventoryAnalytics — ingredient consumption", () => {
     expect(run([billFor(11, 3)], [kg]).ingredientAnalytics[0].totalCost).toBe(360);
   });
 
-  it("multiplies straight through for a pairing it cannot convert", () => {
-    // gram against a Litre ingredient is not a conversion the code knows, and
-    // it falls through to qty * price rather than skipping the line. Pinned as
-    // behaviour, not endorsed: the figure is wrong by a factor of 1000.
+  it("costs nothing for a pairing it cannot convert, rather than guessing", () => {
+    // gram against a Litre ingredient needs a density nobody has recorded.
+    // This used to fall through to qty * price and pin 6000 — "behaviour, not
+    // endorsed: the figure is wrong by a factor of 1000". The conversion moved
+    // to ./recipeCost, which refuses the pairing instead; the Item Mapping
+    // table marks such a line so it can be corrected at source.
     const odd = item({}, { unit: "gram", ingredient: ing({ unit: "Litre" }) });
-    expect(run([billFor(11, 1)], [odd]).ingredientAnalytics[0].totalCost).toBe(6000);
+    expect(run([billFor(11, 1)], [odd]).ingredientAnalytics[0].totalCost).toBe(0);
   });
 
   it("aggregates one ingredient across several bills and items", () => {
@@ -162,10 +170,83 @@ describe("useInventoryAnalytics — stock value and turnover", () => {
     expect(r.inventoryTurnover).toBe("0.50");
   });
 
-  it("guards the divisor so empty stock does not blow up", () => {
-    // max(inventoryValue, 1): with no stock the ratio becomes the raw
-    // consumption rather than Infinity.
+  it("reports no turnover at all rather than dividing by a floor of ₹1", () => {
+    // This used to read "12.00" — the whole consumption figure presented as a
+    // multiple, because max(inventoryValue, 1) invented a rupee of stock to
+    // divide by. An empty store room has no turnover to quote.
     const r = run([billFor(11, 2)], [item()], []);
-    expect(r.inventoryTurnover).toBe("12.00");
+    expect(r.inventoryTurnover).toBe(TURNOVER_NOT_COMPUTABLE);
+  });
+
+  it("still reports a genuine zero turnover as a number", () => {
+    // Nothing consumed, but stock on hand: 0.00 is the answer, not a dash.
+    const r = run([], [item()], [{ quantity: 10, pricePerUnit: 60 }]);
+    expect(r.inventoryTurnover).toBe("0.00");
+  });
+});
+
+describe("formatTurnover", () => {
+  it("divides and fixes to two places", () => {
+    expect(formatTurnover(1200, 400)).toBe("3.00");
+  });
+
+  it("treats absent stock and zero consumption as different answers", () => {
+    expect(formatTurnover(1200, 0)).toBe(TURNOVER_NOT_COMPUTABLE);
+    expect(formatTurnover(0, 400)).toBe("0.00");
+  });
+});
+
+describe("usageShares", () => {
+  const rows = [{ consumed: 750 }, { consumed: 200 }, { consumed: 50 }];
+
+  it("gives each row its share of the rows it was passed", () => {
+    expect(usageShares(rows).map((r: any) => r.usage)).toEqual([75, 20, 5]);
+  });
+
+  it("is a share of the set handed in, not of some larger set", () => {
+    // The tab filters by category before calling this. Charting rows 2 and 3
+    // alone must give 80/20 — the numbers Recharts draws — and not the 20/5
+    // the old code left in the legend while the slices said 80/20.
+    expect(usageShares(rows.slice(1)).map((r: any) => r.usage)).toEqual([80, 20]);
+  });
+
+  it("keeps full precision so small ingredients do not round away", () => {
+    const [big, small] = usageShares([{ consumed: 9997 }, { consumed: 3 }]);
+    expect(small.usage).toBeCloseTo(0.03, 5);
+    expect(big.usage).toBeCloseTo(99.97, 5);
+  });
+
+  it("carries the rest of the row through untouched", () => {
+    expect(usageShares([{ ingredient: "Rice", consumed: 5 }])[0]).toEqual({
+      ingredient: "Rice",
+      consumed: 5,
+      usage: 100,
+    });
+  });
+
+  it("gives every row a zero share when nothing was consumed", () => {
+    // No divide-by-zero, and no NaN reaching a chart width.
+    expect(usageShares([{ consumed: 0 }, {}]).map((r: any) => r.usage)).toEqual([0, 0]);
+  });
+
+  it("returns nothing for no rows", () => {
+    expect(usageShares([])).toEqual([]);
+  });
+});
+
+describe("formatUsagePct", () => {
+  it("prints one decimal", () => {
+    expect(formatUsagePct(75)).toBe("75.0");
+    expect(formatUsagePct(0.3)).toBe("0.3");
+  });
+
+  it("says a small slice is small rather than printing it as zero", () => {
+    // 0.03% used to round to 0 before it was ever charted: a zero-width slice
+    // that still held a legend row reading "0%".
+    expect(formatUsagePct(0.03)).toBe("<0.1");
+  });
+
+  it("prints a true zero as zero", () => {
+    expect(formatUsagePct(0)).toBe("0.0");
   });
 });

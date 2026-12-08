@@ -6,33 +6,37 @@ import {
   useGetWhatIfQuery,
   useUpdateScenarioMutation,
 } from "@/store/api/scenariosApi";
-import { fmtCategoryValue, OVERRIDE_FIELD_GROUPS, OVERRIDE_FIELDS, SCENARIO_KPIS, WIDGET_KPIS } from "./scenarioCategories";
-import { TrendIcon } from "@/utils/kpiDisplay";
-import { trendStyle } from "@/utils/kpiStyles";
+import {
+  fmtCategoryValue,
+  fmtSignedPercentage,
+  OVERRIDE_FIELD_GROUPS,
+  OVERRIDE_FIELDS,
+  SCENARIO_KPI_GROUPS,
+  SCENARIO_KPIS,
+  signedText,
+  WIDGET_KPIS,
+} from "./scenarioCategories";
+import { UnitInput, VarianceDelta } from "./scenarioUi";
 import ScenarioCharts from "./ScenarioCharts";
 import MobileTableCards from "@/components/common/MobileTableCards";
-import { ArrowPathIcon, CheckIcon } from "@heroicons/react/24/outline";
+import { EmptyState, Panel, Skeleton } from "@/components/common/dashboardUi";
+import { AdjustmentsHorizontalIcon, ArrowPathIcon, CheckIcon, TableCellsIcon } from "@heroicons/react/24/outline";
 import { notify } from "@/utils/notify";
-import { clampToToday, todayISO } from "@/utils/dates";
 
-const PERIODS = [
-  { key: "currentMonth", label: "Current Month" },
-  { key: "currentQuarter", label: "Current Quarter" },
-  { key: "currentYear", label: "Current Year" },
-  { key: "custom", label: "Custom Range" },
-];
-
-export default function OverviewTab() {
-  const { branches } = useAppSelector((s) => s.branch);
+export default function OverviewTab({
+  scopeBranchId,
+  period,
+  customFrom,
+  customTo,
+}: {
+  scopeBranchId: string;
+  period: string;
+  customFrom: string;
+  customTo: string;
+}) {
   const { user } = useAppSelector((s) => s.auth);
   const restaurantId = user?.restaurantId as number;
 
-  // Independent of the global top-nav branch selector — same convention as
-  // the Scenarios tab's own scope dropdown. A scenario's visibility here is
-  // driven ONLY by this, so a restaurant-wide custom scenario stays visible
-  // regardless of which branch happens to be selected in the top nav, and
-  // vice versa.
-  const [scopeBranchId, setScopeBranchId] = useState<string>("restaurant");
   const [selectedScenarioId, setSelectedScenarioId] = useState<number | null>(null);
 
   const { data: scenarios = [] } = useGetScenariosQuery(
@@ -44,9 +48,6 @@ export default function OverviewTab() {
     { skip: !user?.restaurantId },
   );
   const [updateScenario] = useUpdateScenarioMutation();
-  const [period, setPeriod] = useState("currentMonth");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
   const [sliderValues, setSliderValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -156,149 +157,156 @@ export default function OverviewTab() {
 
   if (scenarios.length === 0) {
     return (
-      <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-[12px] text-gray-400">
-        No scenarios yet for this scope — visit the Scenarios tab to see the auto-created Conservative/Expected/Optimistic scenarios.
-      </div>
+      <Panel title="Scenario Overview">
+        <EmptyState title="No scenarios for this scope yet — the Scenarios tab holds the auto-created Conservative / Expected / Optimistic ones." />
+      </Panel>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={scopeBranchId}
-            onChange={(e) => setScopeBranchId(e.target.value)}
-            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
-          >
-            <option value="restaurant">Restaurant-wide (all branches)</option>
-            {(branches || []).map((b: any) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-          <select
-            value={selectedScenarioId ?? ""}
-            onChange={(e) => setSelectedScenarioId(Number(e.target.value))}
-            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
-          >
-            {scenarios.map((s) => (
-              <option key={s.id} value={s.id}>{s.name} ({s.type})</option>
-            ))}
-          </select>
-          <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-            {PERIODS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => setPeriod(p.key)}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                  period === p.key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          {period === "custom" && (
-            <div className="flex items-center gap-2">
-              <input type="date" value={customFrom} max={customTo || todayISO()} onChange={(e) => setCustomFrom(clampToToday(e.target.value))} className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] outline-none" />
-              <span className="text-[11px] text-gray-400">to</span>
-              <input type="date" value={customTo} min={customFrom || undefined} max={todayISO()} onChange={(e) => setCustomTo(clampToToday(e.target.value))} className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] outline-none" />
-            </div>
-          )}
-        </div>
+    <div className="space-y-2">
+      {/* SCENARIO PICKER + UNSAVED STATE */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-gray-200 bg-white px-3 py-2">
+        <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+          Scenario
+        </label>
+        <select
+          value={selectedScenarioId ?? ""}
+          onChange={(e) => setSelectedScenarioId(Number(e.target.value))}
+          aria-label="Scenario"
+          className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-700 outline-none focus:border-[#b10000]"
+        >
+          {scenarios.map((s) => (
+            <option key={s.id} value={s.id}>{s.name} ({s.type})</option>
+          ))}
+        </select>
+
         {dirty && (
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold text-amber-600">Unsaved slider changes — not yet applied to the scenario</span>
-            <button type="button" onClick={handleRevert} className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-gray-600 hover:bg-gray-50">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-amber-700">
+              Unsaved changes — not yet applied to the scenario
+            </span>
+            <button
+              type="button"
+              onClick={handleRevert}
+              className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"
+            >
               <ArrowPathIcon className="h-3 w-3" /> Revert
             </button>
-            <button type="button" onClick={handleSaveToScenario} disabled={saving} className="flex items-center gap-1 rounded-xl bg-[#b10000] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#950000] disabled:opacity-50">
+            <button
+              type="button"
+              onClick={handleSaveToScenario}
+              disabled={saving}
+              className="flex items-center gap-1 rounded-md bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000] disabled:opacity-50"
+            >
               <CheckIcon className="h-3 w-3" /> {saving ? "Saving…" : "Save to Scenario"}
             </button>
           </div>
         )}
       </div>
 
-      {/* WHAT-IF SLIDERS */}
-      <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-        <h4 className="mb-3 text-[13px] font-bold text-gray-900">What-If Controls</h4>
-        <p className="mb-3 text-[11px] text-gray-500">
+      {/* WHAT-IF CONTROLS */}
+      <Panel title="What-If Controls" icon={AdjustmentsHorizontalIcon} iconClass="text-[#b10000]">
+        <p className="border-b border-gray-100 px-3 py-1.5 text-[10px] text-gray-500">
           {isCustom
-            ? 'Adjust any assumption below — projections update instantly. Nothing is written to actuals; use "Save to Scenario" to keep these values.'
-            : "Built-in scenarios have fixed assumptions and can't be adjusted here — go to the Scenarios tab and clone this into a Custom scenario to experiment."}
+            ? 'Adjust any assumption — projections update as you go. Nothing is written to actuals; use "Save to Scenario" to keep these values.'
+            : "Built-in scenarios have fixed assumptions and can't be adjusted here — clone this into a Custom scenario on the Scenarios tab to experiment."}
         </p>
-        {OVERRIDE_FIELD_GROUPS.map((group) => (
-          <div key={group} className="mb-4 last:mb-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-gray-400">{group}</p>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {OVERRIDE_FIELDS.filter((f) => f.group === group).map((f) => {
-                const raw = sliderValues[f.key] ?? "";
-                const current = whatIf?.currentValues?.[f.key];
-                return (
-                  <div key={f.key}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <label className="text-[11px] font-medium text-gray-600">{f.label}</label>
-                      <span className="text-[11px] font-semibold text-gray-900">
-                        {raw !== ""
-                          ? fmtCategoryValue(Number(raw), f.unit)
-                          : current != null
-                            ? `${fmtCategoryValue(current, f.unit)} (current)`
-                            : "Inherit"}
-                      </span>
-                    </div>
-                    {f.slider ? (
-                      <input
-                        type="range"
-                        min={f.min}
-                        max={f.max}
-                        step={f.step}
-                        value={raw === "" ? (f.min < 0 && f.max > 0 ? 0 : f.min) : raw}
-                        onChange={(e) => handleSliderChange(f.key, e.target.value)}
-                        disabled={!isCustom}
-                        className="w-full accent-[#b10000] disabled:cursor-not-allowed disabled:opacity-40"
-                      />
-                    ) : (
-                      <input
-                        type="number"
-                        value={raw}
-                        onChange={(e) => handleSliderChange(f.key, e.target.value)}
-                        placeholder={current != null ? String(current) : "Inherit"}
-                        disabled={!isCustom}
-                        className={`w-full rounded-xl border border-gray-200 px-3 py-1.5 text-sm outline-none focus:border-red-300 focus:bg-white ${isCustom ? "bg-gray-50" : "cursor-not-allowed bg-gray-100 text-gray-400"}`}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
 
-      {loading && <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">Recalculating…</div>}
+        <div className="divide-y divide-gray-100">
+          {OVERRIDE_FIELD_GROUPS.map((group) => (
+            <div key={group} className="px-3 py-2">
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                {group}
+              </p>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                {OVERRIDE_FIELDS.filter((f) => f.group === group).map((f) => {
+                  const raw = sliderValues[f.key] ?? "";
+                  const current = whatIf?.currentValues?.[f.key];
+                  return (
+                    <div key={f.key}>
+                      <div className="mb-1 flex items-baseline justify-between gap-2">
+                        <label className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                          {f.label}
+                        </label>
+                        <span className="text-[11px] font-bold tabular-nums text-gray-900">
+                          {raw !== ""
+                            ? fmtCategoryValue(Number(raw), f.unit)
+                            : current != null
+                              ? `${fmtCategoryValue(current, f.unit)}`
+                              : "Inherit"}
+                        </span>
+                      </div>
+                      {f.slider ? (
+                        <input
+                          type="range"
+                          min={f.min}
+                          max={f.max}
+                          step={f.step}
+                          value={raw === "" ? (f.min < 0 && f.max > 0 ? 0 : f.min) : raw}
+                          onChange={(e) => handleSliderChange(f.key, e.target.value)}
+                          disabled={!isCustom}
+                          aria-label={f.label}
+                          className="w-full accent-[#b10000] disabled:cursor-not-allowed disabled:opacity-40"
+                        />
+                      ) : (
+                        <UnitInput
+                          unit={f.unit}
+                          value={raw}
+                          onChange={(e) => handleSliderChange(f.key, e.target.value)}
+                          placeholder={current != null ? String(current) : "Inherit"}
+                          disabled={!isCustom}
+                          aria-label={f.label}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      {loading && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-20 " />
+            ))}
+          </div>
+          <Skeleton className="h-56 w-full " />
+        </div>
+      )}
 
       {!loading && whatIf && (
         <>
-          {/* KPI WIDGET CARDS */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {/* HEADLINE KPIs */}
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
             {WIDGET_KPIS.map((key) => {
               const row = kpisByKey.get(key);
               if (!row) return null;
               return (
-                <div key={key} className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">{row.label}</p>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <p className="text-[20px] font-extrabold tracking-tight text-gray-900">{fmtCategoryValue(row.projected, row.unit)}</p>
-                    <p className="text-[11px] text-gray-400 line-through">{fmtCategoryValue(row.baseline, row.unit)}</p>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className={`flex items-center gap-1 text-[11px] font-semibold ${trendStyle(row.trendDirection, row.higherIsBetter)}`}>
-                      <TrendIcon direction={row.trendDirection} />
-                      {row.variancePercentage != null ? `${row.variancePercentage > 0 ? "+" : ""}${row.variancePercentage.toFixed(1)}% vs actual` : "—"}
-                    </span>
-                    <span className="text-[10px] font-semibold text-gray-400">
-                      {row.achievementPercentage != null ? `${row.achievementPercentage.toFixed(0)}% of target` : "No target set"}
+                <div key={key} className="border border-gray-200 bg-white px-2.5 py-2">
+                  <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                    {row.label}
+                  </p>
+                  <p className="mt-1 text-[17px] font-bold leading-tight tracking-tight tabular-nums text-gray-900">
+                    {fmtCategoryValue(row.projected, row.unit)}
+                  </p>
+                  <p className="text-[10px] tabular-nums text-gray-400">
+                    actual {fmtCategoryValue(row.baseline, row.unit)}
+                  </p>
+                  <div className="mt-1 flex items-center justify-between gap-1">
+                    <VarianceDelta
+                      direction={row.trendDirection}
+                      higherIsBetter={row.higherIsBetter}
+                      variancePercentage={row.variancePercentage}
+                    />
+                    <span className="text-[10px] tabular-nums text-gray-400">
+                      {row.achievementPercentage != null
+                        ? `${row.achievementPercentage.toFixed(0)}%`
+                        : "—"}
                     </span>
                   </div>
                 </div>
@@ -306,50 +314,80 @@ export default function OverviewTab() {
             })}
           </div>
 
-          {/* CHARTS */}
           <ScenarioCharts kpis={whatIf.kpis ?? []} />
 
-          {/* FULL KPI TABLE */}
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
-            <MobileTableCards>
-            <table className="w-full text-[12px] min-w-[36rem]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">KPI</th>
-                  <th className="px-3 py-2 text-right">Actual (Baseline)</th>
-                  <th className="px-3 py-2 text-right">Projected</th>
-                  <th className="px-3 py-2 text-right">Variance</th>
-                  <th className="px-3 py-2 text-right">Variance %</th>
-                  <th className="px-3 py-2 text-right">Achievement %</th>
-                  <th className="px-3 py-2 text-center">Trend</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SCENARIO_KPIS.map((def) => {
-                  const row = kpisByKey.get(def.key);
-                  if (!row) return null;
-                  return (
-                    <tr key={def.key} className="border-t border-gray-100">
-                      <td className="px-4 py-2 font-medium text-gray-700">{def.label}</td>
-                      <td className="px-3 py-2 text-right text-gray-600">{fmtCategoryValue(row.baseline, row.unit)}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-gray-900">{fmtCategoryValue(row.projected, row.unit)}</td>
-                      <td className="px-3 py-2 text-right text-gray-600">{row.variance != null ? fmtCategoryValue(row.variance, row.unit) : "—"}</td>
-                      <td className={`px-3 py-2 text-right font-semibold ${trendStyle(row.trendDirection, row.higherIsBetter)}`}>
-                        {row.variancePercentage != null ? `${row.variancePercentage > 0 ? "+" : ""}${row.variancePercentage.toFixed(1)}%` : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-right text-gray-600">{row.achievementPercentage != null ? `${row.achievementPercentage.toFixed(0)}%` : "—"}</td>
-                      <td className="px-3 py-2 text-center">
-                        <span className={`inline-flex ${trendStyle(row.trendDirection, row.higherIsBetter)}`}>
-                          <TrendIcon direction={row.trendDirection} />
-                        </span>
-                      </td>
+          {/* FULL KPI TABLE — grouped, because twenty-two flat rows is a wall. */}
+          <Panel title="All Scenario KPIs" icon={TableCellsIcon}>
+            <div className="overflow-x-auto">
+              <MobileTableCards>
+                <table className="w-full min-w-[34rem] text-[11px]">
+                  <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                    <tr>
+                      <th className="px-3 py-1.5 text-left">KPI</th>
+                      <th className="px-3 py-1.5 text-right">Actual</th>
+                      <th className="px-3 py-1.5 text-right">Projected</th>
+                      <th className="px-3 py-1.5 text-right">Variance</th>
+                      <th className="px-3 py-1.5 text-right">Variance %</th>
+                      <th className="px-3 py-1.5 text-right">Achievement</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            </MobileTableCards>
-          </div>
+                  </thead>
+                  <tbody>
+                    {SCENARIO_KPI_GROUPS.map((group) => {
+                      const defs = SCENARIO_KPIS.filter(
+                        (d) => d.group === group && kpisByKey.has(d.key),
+                      );
+                      if (defs.length === 0) return null;
+
+                      return [
+                        <tr key={group} className="border-t border-gray-200 bg-gray-50/70">
+                          <td
+                            colSpan={6}
+                            className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-gray-500"
+                          >
+                            {group}
+                          </td>
+                        </tr>,
+                        ...defs.map((def) => {
+                          const row = kpisByKey.get(def.key);
+                          return (
+                            <tr
+                              key={def.key}
+                              className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                            >
+                              <td className="px-3 py-1.5 font-semibold text-gray-800">
+                                {def.label}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-gray-500">
+                                {fmtCategoryValue(row.baseline, row.unit)}
+                              </td>
+                              <td className="px-3 py-1.5 text-right font-bold tabular-nums text-gray-900">
+                                {fmtCategoryValue(row.projected, row.unit)}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                                {row.variance != null
+                                  ? fmtCategoryValue(row.variance, row.unit)
+                                  : "—"}
+                              </td>
+                              <td
+                                className={`px-3 py-1.5 text-right font-semibold tabular-nums ${signedText(row.variancePercentage)}`}
+                              >
+                                {fmtSignedPercentage(row.variancePercentage)}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                                {row.achievementPercentage != null
+                                  ? `${row.achievementPercentage.toFixed(0)}%`
+                                  : "—"}
+                              </td>
+                            </tr>
+                          );
+                        }),
+                      ];
+                    })}
+                  </tbody>
+                </table>
+              </MobileTableCards>
+            </div>
+          </Panel>
         </>
       )}
     </div>

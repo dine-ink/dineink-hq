@@ -69,8 +69,8 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
 
   const adjustmentPager = usePagination(inventoryAdjustments, 10);
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {[
           {
             label: "Total Adjustments",
@@ -83,49 +83,49 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
             label: "Wastage / Expired",
             value: wastageItems.length,
             sub: "items wasted",
-            cls: "border-orange-100 bg-orange-50/60",
+            cls: "border-gray-200 bg-white",
             val: "text-orange-700",
           },
           {
             label: "Damage",
             value: damageItems.length,
             sub: "items damaged",
-            cls: "border-red-100 bg-red-50/60",
+            cls: "border-gray-200 bg-white",
             val: "text-red-700",
           },
           {
             label: "Unique Ingredients",
             value: Object.keys(wastageByIngredient).length,
             sub: "affected",
-            cls: "border-violet-100 bg-violet-50/60",
+            cls: "border-gray-200 bg-white",
             val: "text-violet-700",
           },
           {
             label: "Total Wastage Cost",
             value: `₹${Math.round(totalWastageCost).toLocaleString("en-IN")}`,
             sub: "qty × unit price",
-            cls: "border-amber-100 bg-amber-50/60",
+            cls: "border-gray-200 bg-white",
             val: "text-amber-700",
           },
         ].map((k) => (
           <div
             key={k.label}
-            className={`rounded-xl border p-4 ${k.cls}`}
+            className={`border p-4 ${k.cls}`}
           >
             <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
               {k.label}
             </p>
-            <p className={`mt-2 text-[22px] font-bold ${k.val}`}>
+            <p className={`mt-1 text-[17px] font-bold leading-tight tabular-nums ${k.val}`}>
               {k.value}
             </p>
             <p className="mt-1 text-[11px] text-gray-500">{k.sub}</p>
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="border-b border-gray-100 px-4 py-3">
-            <h3 className="text-[15px] font-bold text-gray-900">
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+        <div className="overflow-hidden border border-gray-200 bg-white">
+          <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
               Top Wasted Ingredients
             </h3>
             <p className="mt-0.5 text-[11px] text-gray-500">
@@ -160,8 +160,7 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
                     dataKey="qty"
                     name="Qty Wasted"
                     fill="#f59e0b"
-                    radius={[0, 4, 4, 0]}
-                  />
+                                      />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -171,9 +170,9 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
             </div>
           )}
         </div>
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="border-b border-gray-100 px-4 py-3">
-            <h3 className="text-[15px] font-bold text-gray-900">
+        <div className="overflow-hidden border border-gray-200 bg-white">
+          <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
               By Adjustment Type
             </h3>
           </div>
@@ -181,11 +180,11 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
             {Object.values(byType).map((t: any) => (
               <div
                 key={t.type}
-                className="flex items-center justify-between px-4 py-3"
+                className="flex items-center justify-between px-3 py-2"
               >
                 <div>
                   <span
-                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                    className={`px-2 py-0.5 text-[10px] font-bold ${
                       t.type === "WASTAGE"
                         ? "bg-orange-100 text-orange-700"
                         : t.type === "DAMAGE"
@@ -211,9 +210,9 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
           </div>
         </div>
       </div>
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-100 px-4 py-3">
-          <h3 className="text-[15px] font-bold text-gray-900">
+      <div className="overflow-hidden border border-gray-200 bg-white">
+        <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+          <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
             Adjustment Log
           </h3>
           <p className="mt-0.5 text-[11px] text-gray-500">
@@ -237,7 +236,7 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
                 ].map((h) => (
                   <th
                     key={h}
-                    className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
+                    className="px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
                   >
                     {h}
                   </th>
@@ -250,15 +249,15 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
                   key={a.id}
                   className="border-b border-gray-50 hover:bg-gray-50/60"
                 >
-                  <td className="px-4 py-2.5 text-gray-500">
+                  <td className="px-3 py-1.5 text-gray-500">
                     {dayjs(a.createdAt).format("DD MMM YYYY")}
                   </td>
-                  <td className="px-4 py-2.5 font-semibold text-gray-900">
+                  <td className="px-3 py-1.5 font-semibold text-gray-900">
                     {a.ingredient?.name || "—"}
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-3 py-1.5">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                      className={`px-2.5 py-0.5 text-[10px] font-semibold ${
                         a.adjustmentType === "WASTAGE"
                           ? "bg-orange-50 text-orange-600"
                           : a.adjustmentType === "DAMAGE"
@@ -271,21 +270,21 @@ export default function WasteReportTab({ inventoryAdjustments }: WasteReportTabP
                       {a.adjustmentType}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 font-bold text-gray-900">
+                  <td className="px-3 py-1.5 font-bold text-gray-900">
                     {Number(a.quantity || 0).toFixed(2)}{" "}
                     {a.ingredient?.unit || ""}
                   </td>
-                  <td className="px-4 py-2.5 text-gray-700">
+                  <td className="px-3 py-1.5 text-gray-700">
                     ₹
                     {(
                       Number(a.quantity || 0) *
                       Number(a.ingredient?.pricePerUnit || 0)
                     ).toFixed(2)}
                   </td>
-                  <td className="px-4 py-2.5 text-gray-600 max-w-[180px] truncate">
+                  <td className="px-3 py-1.5 text-gray-600 max-w-[180px] truncate">
                     {a.reason || "—"}
                   </td>
-                  <td className="px-4 py-2.5 text-gray-500">
+                  <td className="px-3 py-1.5 text-gray-500">
                     {a.updatedBy?.name || "—"}
                   </td>
                 </tr>

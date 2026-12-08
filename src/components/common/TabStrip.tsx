@@ -60,7 +60,7 @@ export default function TabStrip<T extends string>({
             // The ids come from `tabs`, so this narrows back safely.
             onClick={() => onChange(id as NoInfer<T>)}
             aria-current={active ? "true" : undefined}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12px] font-semibold whitespace-nowrap transition-all duration-200 lg:rounded-xl ${
+            className={`flex shrink-0 items-center gap-1.5 border px-3.5 py-2 text-[12px] font-semibold whitespace-nowrap transition-all duration-200 lg:rounded-xl ${
               active
                 ? "border-[#b10000] bg-[#b10000] text-white shadow-sm"
                 : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"

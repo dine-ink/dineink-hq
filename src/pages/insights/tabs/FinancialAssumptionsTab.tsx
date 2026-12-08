@@ -1,4 +1,5 @@
 import { ChevronDownIcon, CheckIcon } from "@heroicons/react/24/outline";
+import { SegmentButton, Segmented, Skeleton } from "@/components/common/dashboardUi";
 import { ASSUMPTION_FIELD_GROUPS } from "@/pages/insights/assumptionFields";
 import type { UseFinanceAssumptions } from "@/pages/insights/useFinanceAssumptions";
 import { nonNegative } from "@/utils/numberInput";
@@ -39,55 +40,47 @@ export default function FinancialAssumptionsTab({ assumptions, selectedBranch }:
   } = assumptions;
 
   return (
-            <div className="space-y-4">
-              <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-2">
+              <div className="flex flex-col gap-2 border border-gray-200 bg-white px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h3 className="text-[16px] font-bold text-gray-900">
+                  <h3 className="text-[13px] font-bold text-gray-900">
                     Financial Assumptions
                   </h3>
-                  <p className="mt-1 text-[12px] text-gray-500">
+                  <p className="text-[11px] leading-relaxed text-gray-500">
                     The single source of truth for every target, rate, and
                     commission percentage used across Dashboard, Insights,
                     Branch Comparison, and reports.
                   </p>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl bg-gray-100 p-1">
-                  <button
-                    type="button"
+                <Segmented>
+                  <SegmentButton
+                    active={assumptionsMode === "defaults"}
                     onClick={() => setAssumptionsMode("defaults")}
-                    className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition ${
-                      assumptionsMode === "defaults"
-                        ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-500 hover:text-gray-700"
-                    }`}
                   >
                     Restaurant Defaults
-                  </button>
-                  <button
-                    type="button"
+                  </SegmentButton>
+                  <SegmentButton
+                    active={assumptionsMode === "branch"}
                     onClick={() => setAssumptionsMode("branch")}
-                    className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition ${
-                      assumptionsMode === "branch"
-                        ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-500 hover:text-gray-700"
-                    }`}
                   >
                     {selectedBranch?.name || "This Branch"}'s Overrides
-                  </button>
-                </div>
+                  </SegmentButton>
+                </Segmented>
               </div>
 
               {assumptionsMode === "branch" && (
-                <p className="rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-700">
-                  Fields left blank here inherit the restaurant default shown
-                  above. Only set a value if this branch is genuinely different
-                  (e.g. a different landlord's rent rate).
+                <p className="border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-800">
+                  Fields left blank here inherit the restaurant default. Only set
+                  a value if this branch is genuinely different — a different
+                  landlord's rent rate, say.
                 </p>
               )}
 
               {assumptionsLoading ? (
-                <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">
-                  Loading assumptions…
+                <div className="space-y-2">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
                 </div>
               ) : (
                 <>
@@ -134,7 +127,7 @@ export default function FinancialAssumptionsTab({ assumptions, selectedBranch }:
                     return (
                     <div
                       key={group.title}
-                      className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+                      className="overflow-hidden border border-gray-200 bg-white"
                     >
                       <button
                         type="button"
@@ -145,13 +138,13 @@ export default function FinancialAssumptionsTab({ assumptions, selectedBranch }:
                           }))
                         }
                         aria-expanded={isOpen}
-                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-gray-50 active:bg-gray-50"
+                        className="flex w-full items-center justify-between gap-3 bg-gray-50 px-3 py-2 text-left transition hover:bg-gray-100"
                       >
                         <span className="min-w-0">
-                          <span className="block text-[13px] font-bold text-gray-900">
+                          <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-600">
                             {group.title}
                           </span>
-                          <span className="mt-0.5 block text-[11px] text-gray-400">
+                          <span className="block text-[10px] tabular-nums text-gray-400">
                             {setCount} of {group.fields.length} set
                             {assumptionsMode === "branch" && overrideCount > 0
                               ? ` · ${overrideCount} override${overrideCount > 1 ? "s" : ""}`
@@ -159,24 +152,24 @@ export default function FinancialAssumptionsTab({ assumptions, selectedBranch }:
                           </span>
                         </span>
                         <ChevronDownIcon
-                          className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                          className={`h-3.5 w-3.5 shrink-0 text-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
                         />
                       </button>
 
                       {isOpen && (
-                      <div className="grid grid-cols-1 gap-3 border-t border-gray-100 p-4 md:grid-cols-2 xl:grid-cols-3">
+                      /* No border per field: a bordered box for every input
+                         inside an already-bordered group was a box in a box, and
+                         with ~40 fields that is a lot of lines for no meaning. */
+                      <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 border-t border-gray-200 p-3 sm:grid-cols-2 xl:grid-cols-3">
                         {group.fields.map((field) => {
                           const isOverridden = overriddenFields.includes(
                             field.key,
                           );
                           const value = activeAssumptionValues[field.key];
                           return (
-                            <div
-                              key={field.key}
-                              className="rounded-xl border border-gray-200 bg-white p-3"
-                            >
-                              <div className="mb-2 flex items-center justify-between">
-                                <label className="block text-[12px] font-medium text-gray-700">
+                            <div key={field.key}>
+                              <div className="mb-1 flex items-center justify-between gap-2">
+                                <label className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500">
                                   {field.label}
                                 </label>
                                 {assumptionsMode === "branch" &&
@@ -186,19 +179,19 @@ export default function FinancialAssumptionsTab({ assumptions, selectedBranch }:
                                       onClick={() =>
                                         handleClearOverride(field.key)
                                       }
-                                      className="text-[10px] font-semibold text-[#b10000] hover:underline"
+                                      className="shrink-0 text-[10px] font-semibold text-[#b10000] hover:underline"
                                     >
-                                      Reset to default
+                                      Reset
                                     </button>
                                   )}
                               </div>
                               <div className="relative">
                                 {field.unit === "₹" ? (
-                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">
+                                  <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                     ₹
                                   </span>
                                 ) : (
-                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
+                                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">
                                     {field.unit}
                                   </span>
                                 )}
@@ -216,11 +209,12 @@ export default function FinancialAssumptionsTab({ assumptions, selectedBranch }:
                                       ? "Inherit default"
                                       : "0"
                                   }
-                                  className={`w-full rounded-xl border text-sm outline-none transition-all duration-200 focus:border-red-300 focus:bg-white ${
+                                  aria-label={field.label}
+                                  className={`w-full border py-1.5 text-[12px] tabular-nums text-gray-900 outline-none transition focus:border-[#b10000] ${
                                     isOverridden
-                                      ? "border-[#b10000]/30 bg-red-50/40"
-                                      : "border-gray-200 bg-gray-50"
-                                  } py-2.5 ${field.unit === "₹" ? "pl-8 pr-3" : "pl-3 pr-14"}`}
+                                      ? "border-[#b10000]/40 bg-[#b10000]/5"
+                                      : "border-gray-200 bg-white"
+                                  } ${field.unit === "₹" ? "pl-6 pr-2" : "pl-2 pr-10"}`}
                                 />
                               </div>
                             </div>
@@ -232,9 +226,9 @@ export default function FinancialAssumptionsTab({ assumptions, selectedBranch }:
                     );
                   })}
 
-                  <div className="flex items-center justify-end gap-3">
+                  <div className="flex items-center justify-end gap-2">
                     {assumptionsSavedAt && (
-                      <span className="text-[11px] text-emerald-600">
+                      <span className="text-[11px] font-semibold text-emerald-700">
                         Saved
                       </span>
                     )}
@@ -242,7 +236,7 @@ export default function FinancialAssumptionsTab({ assumptions, selectedBranch }:
                       type="button"
                       onClick={handleSaveAssumptions}
                       disabled={assumptionsSaving}
-                      className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-4 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000] disabled:opacity-50"
+                      className="flex items-center gap-1.5 bg-[#b10000] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000] disabled:opacity-50"
                     >
                       <CheckIcon className="h-3.5 w-3.5" />
                       {assumptionsSaving

@@ -370,7 +370,7 @@ export default function Pricing() {
           </svg>
           <div className="mx-auto max-w-7xl px-6 lg:px-8">
             <div className="mx-auto max-w-4xl text-center">
-              <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-4 py-1 text-sm font-medium text-white backdrop-blur-sm">
+              <div className="inline-flex items-center border border-white/20 bg-white/10 px-4 py-1 text-sm font-medium text-white backdrop-blur-sm">
                 Published pricing · billed annually
               </div>
               <h1 className="mt-6 text-5xl font-bold tracking-tight text-white sm:text-6xl">
@@ -497,7 +497,7 @@ export default function Pricing() {
         <section className="py-24">
           <div className="mx-auto max-w-7xl px-6 lg:px-8">
             <div className="mx-auto max-w-3xl text-center">
-              <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+              <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
                 Full comparison
               </div>
               <h2 className="mt-6 text-4xl font-bold tracking-tight text-slate-900">
@@ -590,7 +590,7 @@ export default function Pricing() {
         <section className="bg-white py-24">
           <div className="mx-auto max-w-7xl px-6 lg:px-8">
             <div className="mx-auto max-w-3xl text-center">
-              <div className="inline-flex items-center rounded-full border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
+              <div className="inline-flex items-center border border-red-100 bg-red-50 px-4 py-1 text-sm font-medium text-[#b10000]">
                 FAQ
               </div>
               <h2 className="mt-6 text-4xl font-bold tracking-tight text-slate-900">

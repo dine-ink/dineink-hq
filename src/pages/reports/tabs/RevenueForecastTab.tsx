@@ -26,8 +26,8 @@ interface RevenueForecastTabProps {
 
 export default function RevenueForecastTab({ forecastData }: RevenueForecastTabProps) {
   return (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
               {[
                 {
                   label: "Last 7-Day Avg",
@@ -59,13 +59,13 @@ export default function RevenueForecastTab({ forecastData }: RevenueForecastTabP
               ].map((k) => (
                 <div
                   key={k.label}
-                  className={`rounded-xl border p-4 ${k.color === "blue" ? "border-blue-100 bg-blue-50/60" : k.color === "emerald" ? "border-emerald-100 bg-emerald-50/60" : k.color === "red" ? "border-red-100 bg-red-50/60" : k.color === "violet" ? "border-violet-100 bg-violet-50/60" : "border-gray-200 bg-gray-50"}`}
+                  className={`border p-4 ${k.color === "blue" ? "border-gray-200 bg-white" : k.color === "emerald" ? "border-gray-200 bg-white" : k.color === "red" ? "border-gray-200 bg-white" : k.color === "violet" ? "border-gray-200 bg-white" : "border-gray-200 bg-gray-50"}`}
                 >
                   <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                     {k.label}
                   </p>
                   <p
-                    className={`mt-2 text-[20px] font-bold ${k.color === "blue" ? "text-blue-700" : k.color === "emerald" ? "text-emerald-700" : k.color === "red" ? "text-red-700" : k.color === "violet" ? "text-violet-700" : "text-gray-700"}`}
+                    className={`mt-1 text-[17px] font-bold leading-tight tabular-nums ${k.color === "blue" ? "text-blue-700" : k.color === "emerald" ? "text-emerald-700" : k.color === "red" ? "text-red-700" : k.color === "violet" ? "text-violet-700" : "text-gray-700"}`}
                   >
                     {k.value}
                   </p>
@@ -75,9 +75,9 @@ export default function RevenueForecastTab({ forecastData }: RevenueForecastTabP
             </div>
 
             {/* History + Forecast chart */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   30-Day History + 7-Day Forecast
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -191,10 +191,10 @@ export default function RevenueForecastTab({ forecastData }: RevenueForecastTabP
             </div>
 
             {/* Weekly breakdown + 7-day forecast table */}
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Last 4 Weeks Revenue
                   </h3>
                 </div>
@@ -227,16 +227,15 @@ export default function RevenueForecastTab({ forecastData }: RevenueForecastTabP
                         dataKey="revenue"
                         name="Revenue"
                         fill="#ef4444"
-                        radius={[4, 4, 0, 0]}
-                      />
+                                              />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
-                <div className="border-b border-violet-100 bg-violet-50/40 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+              <div className="overflow-hidden border border-violet-100 bg-white">
+                <div className="border-b border-violet-100 bg-violet-50/40 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     7-Day Revenue Forecast
                   </h3>
                   <p className="mt-0.5 text-[11px] text-gray-500">
@@ -247,7 +246,7 @@ export default function RevenueForecastTab({ forecastData }: RevenueForecastTabP
                   {(forecastData?.forecast || []).map((f: any) => (
                     <div
                       key={f.date}
-                      className="flex items-center justify-between px-4 py-2.5"
+                      className="flex items-center justify-between px-3 py-1.5"
                     >
                       <p className="text-[12px] font-semibold text-gray-900">
                         {f.date}

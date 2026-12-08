@@ -23,8 +23,8 @@ interface TaxReportTabProps {
 export default function TaxReportTab({ totalRevenue, totalCGST, totalSGST, totalGST, bills, downloadGstFiling, downloadingGst }: TaxReportTabProps) {
   const billPager = usePagination(bills, 10);
   return (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
               {[
                 { label: "Total CGST", value: totalCGST, color: "blue" },
                 { label: "Total SGST", value: totalSGST, color: "violet" },
@@ -42,13 +42,13 @@ export default function TaxReportTab({ totalRevenue, totalCGST, totalSGST, total
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+                  className="border border-gray-200 bg-white px-2.5 py-2"
                 >
                   <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
                     {item.label}
                   </p>
                   <p
-                    className={`mt-2 text-[20px] font-bold ${item.color === "emerald" ? "text-emerald-600" : item.color === "blue" ? "text-blue-600" : item.color === "violet" ? "text-violet-600" : "text-red-600"}`}
+                    className={`mt-1 text-[17px] font-bold leading-tight tabular-nums ${item.color === "emerald" ? "text-emerald-600" : item.color === "blue" ? "text-blue-600" : item.color === "violet" ? "text-violet-600" : "text-red-600"}`}
                   >
                     ₹{Number(item.value).toLocaleString("en-IN")}
                   </p>
@@ -56,10 +56,10 @@ export default function TaxReportTab({ totalRevenue, totalCGST, totalSGST, total
               ))}
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2">
                 <div>
-                  <h3 className="text-[15px] font-bold text-gray-900">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     GST Breakdown by Bill
                   </h3>
                   <p className="mt-0.5 text-[11px] text-gray-500">
@@ -69,7 +69,7 @@ export default function TaxReportTab({ totalRevenue, totalCGST, totalSGST, total
                 <button
                   onClick={downloadGstFiling}
                   disabled={downloadingGst}
-                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#b10000] px-3.5 py-2 text-[11px] font-bold text-white transition hover:bg-[#950000] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex shrink-0 items-center gap-1.5 bg-[#b10000] px-3.5 py-2 text-[11px] font-bold text-white transition hover:bg-[#950000] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {downloadingGst ? "Preparing…" : "Download GST Summary"}
                 </button>
@@ -92,7 +92,7 @@ export default function TaxReportTab({ totalRevenue, totalCGST, totalSGST, total
                       ].map((h) => (
                         <th
                           key={h}
-                          className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
+                          className="px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
                         >
                           {h}
                         </th>
@@ -105,38 +105,38 @@ export default function TaxReportTab({ totalRevenue, totalCGST, totalSGST, total
                         key={b.id}
                         className="border-b border-gray-50 hover:bg-gray-50/60"
                       >
-                        <td className="px-4 py-2 font-semibold text-gray-900">
+                        <td className="px-3 py-1.5 font-semibold text-gray-900">
                           {b.billNo}
                         </td>
-                        <td className="px-4 py-2 text-gray-500">
+                        <td className="px-3 py-1.5 text-gray-500">
                           {new Date(b.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="px-4 py-2">
-                          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-700">
+                        <td className="px-3 py-1.5">
+                          <span className="bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-700">
                             {b.orderType}
                           </span>
                         </td>
-                        <td className="px-4 py-2 text-gray-700">
+                        <td className="px-3 py-1.5 text-gray-700">
                           ₹{Number(b.subtotal || 0).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2 text-blue-600">
+                        <td className="px-3 py-1.5 text-blue-600">
                           ₹{Number(b.cgst || 0).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2 text-violet-600">
+                        <td className="px-3 py-1.5 text-violet-600">
                           ₹{Number(b.sgst || 0).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2 font-semibold text-red-600">
+                        <td className="px-3 py-1.5 font-semibold text-red-600">
                           ₹
                           {(
                             Number(b.cgst || 0) + Number(b.sgst || 0)
                           ).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2 font-bold text-gray-900">
+                        <td className="px-3 py-1.5 font-bold text-gray-900">
                           ₹{Number(b.total || 0).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2">
+                        <td className="px-3 py-1.5">
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${b.status === "PAID" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-700"}`}
+                            className={`px-2 py-0.5 text-[10px] font-semibold ${b.status === "PAID" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-700"}`}
                           >
                             {b.status}
                           </span>
@@ -155,30 +155,30 @@ export default function TaxReportTab({ totalRevenue, totalCGST, totalSGST, total
                     )}
                   </tbody>
                   {bills.length > 0 && (
-                    <tfoot className="border-t border-gray-200 bg-red-50/60">
+                    <tfoot className="border-t-2 border-gray-300 bg-gray-50">
                       <tr>
                         <td
                           colSpan={3}
-                          className="px-4 py-3 text-[12px] font-bold text-gray-900"
+                          className="px-3 py-2 text-[12px] font-bold text-gray-900"
                         >
                           TOTALS
                         </td>
-                        <td className="px-4 py-3 text-[12px] font-bold text-gray-900">
+                        <td className="px-3 py-2 text-[12px] font-bold text-gray-900">
                           ₹
                           {bills
                             .reduce((s, b) => s + Number(b.subtotal || 0), 0)
                             .toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-3 text-[12px] font-bold text-blue-600">
+                        <td className="px-3 py-2 text-[12px] font-bold text-blue-600">
                           ₹{totalCGST.toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-3 text-[12px] font-bold text-violet-600">
+                        <td className="px-3 py-2 text-[12px] font-bold text-violet-600">
                           ₹{totalSGST.toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-3 text-[12px] font-bold text-red-600">
+                        <td className="px-3 py-2 text-[12px] font-bold text-red-600">
                           ₹{totalGST.toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-3 text-[12px] font-bold text-gray-900">
+                        <td className="px-3 py-2 text-[12px] font-bold text-gray-900">
                           ₹{totalRevenue.toLocaleString("en-IN")}
                         </td>
                         <td />

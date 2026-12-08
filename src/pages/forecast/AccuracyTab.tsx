@@ -7,6 +7,8 @@ import {
 } from "@/store/api/forecastApi";
 import { fmtCategoryValue } from "./forecastCategories";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
+import { ClockIcon, PresentationChartLineIcon } from "@heroicons/react/24/outline";
 
 const localDateStr = (iso: string) => {
   const d = new Date(iso);
@@ -17,11 +19,14 @@ const PERIOD_LABELS: Record<string, string> = {
   NEXT_WEEK: "Week", NEXT_MONTH: "Month", NEXT_QUARTER: "Quarter", NEXT_6_MONTHS: "6 Months", NEXT_YEAR: "Year",
 };
 
-export default function AccuracyTab() {
+/** Accuracy is the one figure here where higher is unambiguously better. */
+const accuracyTone = (value: number) =>
+  value >= 90 ? "text-emerald-700" : value >= 75 ? "text-amber-700" : "text-red-700";
+
+export default function AccuracyTab({ scope }: { scope: "branch" | "restaurant" }) {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
 
-  const [scope, setScope] = useState<"branch" | "restaurant">("branch");
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const scopeArgs = {
@@ -50,109 +55,163 @@ export default function AccuracyTab() {
     { skip: !user?.restaurantId || !selectedId },
   );
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="text-[16px] font-bold text-gray-900">Forecast Accuracy</h3>
-        <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-          <button type="button" onClick={() => setScope("branch")} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "branch" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
-            {selectedBranch?.name || "This Branch"}
-          </button>
-          <button type="button" onClick={() => setScope("restaurant")} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "restaurant" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
-            Entire Restaurant
-          </button>
-        </div>
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        <Panel title="Average Accuracy" icon={PresentationChartLineIcon}>
+          <SkeletonRows count={3} />
+        </Panel>
       </div>
+    );
+  }
 
-      {loading && <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">Loading…</div>}
+  const hasAccuracy = accuracyReport && accuracyReport.completedForecastCount > 0;
 
-      {!loading && (
-        <>
-          {/* AGGREGATE ACCURACY SUMMARY */}
-          {accuracyReport && accuracyReport.completedForecastCount > 0 ? (
-            <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-              <h4 className="mb-3 text-[13px] font-bold text-gray-900">
-                Average Accuracy — across {accuracyReport.completedForecastCount} completed forecast(s)
-              </h4>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
-                {accuracyReport.kpiAccuracy.map((k: any) => (
-                  <div key={k.key} className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">{k.label}</p>
-                    <p className="mt-1 text-[18px] font-extrabold text-gray-900">{k.averageAccuracyPercentage.toFixed(1)}%</p>
-                    <p className="text-[10px] text-gray-400">{k.sampleSize} sample(s)</p>
-                  </div>
-                ))}
+  return (
+    <div className="space-y-2">
+      <Panel
+        title="Average Accuracy"
+        icon={PresentationChartLineIcon}
+        trailing={
+          hasAccuracy ? (
+            <Tally>
+              {accuracyReport.completedForecastCount} completed forecast
+              {accuracyReport.completedForecastCount === 1 ? "" : "s"}
+            </Tally>
+          ) : undefined
+        }
+      >
+        {!hasAccuracy ? (
+          <EmptyState title="No completed forecasts yet — accuracy becomes available once a forecasted period ends and real actuals exist." />
+        ) : (
+          <div className="grid grid-cols-2 divide-x divide-y divide-gray-100 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+            {accuracyReport.kpiAccuracy.map((k: any) => (
+              <div key={k.key} className="px-3 py-2">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                  {k.label}
+                </p>
+                <p
+                  className={`mt-0.5 text-[16px] font-bold leading-tight tabular-nums ${accuracyTone(k.averageAccuracyPercentage)}`}
+                >
+                  {k.averageAccuracyPercentage.toFixed(1)}%
+                </p>
+                <p className="text-[10px] tabular-nums text-gray-400">
+                  {k.sampleSize} sample{k.sampleSize === 1 ? "" : "s"}
+                </p>
               </div>
-            </div>
-          ) : (
-            <div className="flex h-20 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-[12px] text-gray-400">
-              No completed forecasts yet — accuracy becomes available once a forecasted period ends and real actuals exist.
-            </div>
-          )}
+            ))}
+          </div>
+        )}
+      </Panel>
 
-          {/* SNAPSHOT LIST + DETAIL */}
-          {snapshots.length > 0 && (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-              <div className="overflow-hidden rounded-xl border border-gray-200 xl:col-span-1">
-                <div className="bg-gray-50 px-4 py-2 text-[11px] font-bold text-gray-900">Forecast History</div>
-                <div className="max-h-[420px] overflow-y-auto">
-                  {snapshots.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setSelectedId(s.id)}
-                      className={`block w-full border-t border-gray-100 px-4 py-2.5 text-left text-[12px] transition ${selectedId === s.id ? "bg-red-50" : "hover:bg-gray-50"}`}
-                    >
-                      <p className="font-semibold text-gray-900">{PERIOD_LABELS[s.periodType] || s.periodType}</p>
-                      <p className="text-[10px] text-gray-400">{localDateStr(s.targetStartDate)} → {localDateStr(s.targetEndDate)}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
+      {snapshots.length === 0 ? (
+        <Panel title="Forecast History" icon={ClockIcon}>
+          <EmptyState title="No forecasts have been saved for this scope yet." />
+        </Panel>
+      ) : (
+        <div className="grid grid-cols-1 gap-2 xl:grid-cols-3">
+          <Panel
+            title="Forecast History"
+            icon={ClockIcon}
+            trailing={<Tally>{snapshots.length}</Tally>}
+            className="xl:col-span-1"
+          >
+            <div className="max-h-[420px] divide-y divide-gray-100 overflow-y-auto">
+              {snapshots.map((s) => {
+                const active = selectedId === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSelectedId(s.id)}
+                    aria-current={active ? "true" : undefined}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left transition ${
+                      active ? "bg-[#b10000]/5" : "hover:bg-gray-50/70"
+                    }`}
+                  >
+                    <span
+                      className={`h-3.5 w-0.5 shrink-0 ${active ? "bg-[#b10000]" : "bg-transparent"}`}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block text-[11px] font-semibold ${active ? "text-[#b10000]" : "text-gray-900"}`}
+                      >
+                        {PERIOD_LABELS[s.periodType] || s.periodType}
+                      </span>
+                      <span className="block text-[10px] tabular-nums text-gray-400">
+                        {localDateStr(s.targetStartDate)} → {localDateStr(s.targetEndDate)}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Panel>
 
-              <div className="xl:col-span-2">
-                {comparison && (
-                  <div className="overflow-hidden rounded-xl border border-gray-200">
-                    <div className="flex items-center justify-between bg-gray-50 px-4 py-2">
-                      <span className="text-[11px] font-bold text-gray-900">
-                        {localDateStr(comparison.targetStartDate)} → {localDateStr(comparison.targetEndDate)}
-                      </span>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${comparison.isComplete ? "bg-emerald-100 text-emerald-700" : "bg-gray-200 text-gray-600"}`}>
-                        {comparison.isComplete ? "Completed" : "In Progress"}
-                      </span>
-                    </div>
-                    <div className="overflow-x-auto">
-                    <MobileTableCards>
-                    <table className="w-full text-[12px] min-w-[36rem]">
-                      <thead className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+          <div className="xl:col-span-2">
+            {comparison ? (
+              <Panel
+                title={`${localDateStr(comparison.targetStartDate)} → ${localDateStr(comparison.targetEndDate)}`}
+                trailing={
+                  <span
+                    className={`text-[10px] font-bold uppercase tracking-wide ${comparison.isComplete ? "text-emerald-700" : "text-gray-500"}`}
+                  >
+                    {comparison.isComplete ? "Completed" : "In Progress"}
+                  </span>
+                }
+              >
+                <div className="overflow-x-auto">
+                  <MobileTableCards>
+                    <table className="w-full min-w-[30rem] text-[11px]">
+                      <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
                         <tr>
-                          <th className="px-4 py-2 text-left">KPI</th>
-                          <th className="px-3 py-2 text-right">Forecast</th>
-                          <th className="px-3 py-2 text-right">Actual</th>
-                          <th className="px-3 py-2 text-right">Variance %</th>
-                          <th className="px-3 py-2 text-right">Accuracy %</th>
+                          <th className="px-3 py-1.5 text-left">KPI</th>
+                          <th className="px-3 py-1.5 text-right">Forecast</th>
+                          <th className="px-3 py-1.5 text-right">Actual</th>
+                          <th className="px-3 py-1.5 text-right">Variance</th>
+                          <th className="px-3 py-1.5 text-right">Accuracy</th>
                         </tr>
                       </thead>
                       <tbody>
                         {comparison.rows.map((r: any) => (
-                          <tr key={r.key} className="border-t border-gray-100">
-                            <td className="px-4 py-2 font-medium text-gray-700">{r.label}</td>
-                            <td className="px-3 py-2 text-right text-gray-600">{fmtCategoryValue(r.forecast, r.unit)}</td>
-                            <td className="px-3 py-2 text-right text-gray-900">{r.actual != null ? fmtCategoryValue(r.actual, r.unit) : "Pending"}</td>
-                            <td className="px-3 py-2 text-right text-gray-600">{r.variancePercentage != null ? `${r.variancePercentage.toFixed(1)}%` : "—"}</td>
-                            <td className="px-3 py-2 text-right font-semibold text-gray-900">{r.accuracyPercentage != null ? `${r.accuracyPercentage.toFixed(1)}%` : "—"}</td>
+                          <tr
+                            key={r.key}
+                            className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                          >
+                            <td className="px-3 py-1.5 font-semibold text-gray-800">{r.label}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums text-gray-500">
+                              {fmtCategoryValue(r.forecast, r.unit)}
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-bold tabular-nums text-gray-900">
+                              {r.actual != null ? fmtCategoryValue(r.actual, r.unit) : "Pending"}
+                            </td>
+                            <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                              {r.variancePercentage != null
+                                ? `${r.variancePercentage.toFixed(1)}%`
+                                : "—"}
+                            </td>
+                            <td
+                              className={`px-3 py-1.5 text-right font-bold tabular-nums ${r.accuracyPercentage != null ? accuracyTone(r.accuracyPercentage) : "text-gray-400"}`}
+                            >
+                              {r.accuracyPercentage != null
+                                ? `${r.accuracyPercentage.toFixed(1)}%`
+                                : "—"}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
-                    </MobileTableCards>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </>
+                  </MobileTableCards>
+                </div>
+              </Panel>
+            ) : (
+              <Panel title="Forecast vs Actual">
+                <EmptyState title="Pick a forecast on the left to compare it against actuals." />
+              </Panel>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

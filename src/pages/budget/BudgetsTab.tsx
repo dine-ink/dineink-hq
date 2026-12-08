@@ -11,9 +11,17 @@ import {
   useSaveBudgetItemsMutation,
   useUpdateBudgetMutation,
 } from "@/store/api/budgetsApi";
-import { BUDGET_CATEGORIES, BUDGET_CATEGORY_GROUPS, MONTH_NAMES, fyMonths } from "./budgetCategories";
+import {
+  BUDGET_CATEGORIES,
+  BUDGET_CATEGORY_GROUPS,
+  FIELD_CLASS,
+  MONTH_NAMES,
+  fyMonths,
+} from "./budgetCategories";
+import { BudgetStatusLabel, Field, UnitInput } from "./budgetUi";
 import { gridFromItems, isGridDirty, itemsFromGrid, type GridValues } from "./budgetGrid";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
 import {
   ArchiveBoxIcon,
   ArrowLeftIcon,
@@ -21,6 +29,7 @@ import {
   CheckIcon,
   DocumentDuplicateIcon,
   PlusIcon,
+  RectangleStackIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { notify } from "@/utils/notify";
@@ -245,182 +254,197 @@ export default function BudgetsTab() {
     }
   };
 
-  const statusBadge = (status: string) => {
-    const styles: Record<string, string> = {
-      DRAFT: "bg-gray-100 text-gray-600",
-      PUBLISHED: "bg-emerald-100 text-emerald-700",
-      ARCHIVED: "bg-amber-100 text-amber-700",
-    };
-    return (
-      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${styles[status] || styles.DRAFT}`}>
-        {status}
-      </span>
-    );
-  };
-
   // ── LIST VIEW ──────────────────────────────────────────────────────────
   if (view === "list") {
     return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[16px] font-bold text-gray-900">Budgets</h3>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-4 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000]"
-          >
-            <PlusIcon className="h-3.5 w-3.5" /> Create Budget
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">Loading…</div>
-        ) : budgets.length === 0 ? (
-          <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-[12px] text-gray-400">
-            No budgets yet — create one to get started.
+      <Panel
+        title="Budgets"
+        icon={RectangleStackIcon}
+        trailing={
+          <div className="flex items-center gap-2">
+            {budgets.length > 0 && <Tally>{budgets.length}</Tally>}
+            <button
+              type="button"
+              onClick={openCreate}
+              className="flex items-center gap-1 rounded-md bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000]"
+            >
+              <PlusIcon className="h-3 w-3" /> Create Budget
+            </button>
           </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+        }
+      >
+        {loading && <SkeletonRows count={4} />}
+
+        {!loading && budgets.length === 0 && (
+          <EmptyState title="No budgets yet — create one to get started." />
+        )}
+
+        {!loading && budgets.length > 0 && (
+          <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="w-full text-[12px] min-w-[36rem]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">Name</th>
-                  <th className="px-4 py-2 text-left">Scope</th>
-                  <th className="px-4 py-2 text-left">FY</th>
-                  <th className="px-4 py-2 text-left">Status</th>
-                  <th className="px-4 py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {budgets.map((b) => (
-                  <tr key={b.id} className="border-t border-gray-100 hover:bg-gray-50/60">
-                    <td className="px-4 py-2.5">
-                      <button type="button" onClick={() => handleOpenBudget(b.id)} className="font-semibold text-gray-900 hover:text-[#b10000]">
-                        {b.name}
-                      </button>
-                    </td>
-                    <td className="px-4 py-2.5 text-gray-600">{b.branch?.name || "Restaurant-wide"}</td>
-                    <td className="px-4 py-2.5 text-gray-600">FY{b.financialYear}-{String(Number(b.financialYear) + 1).slice(-2)}</td>
-                    <td className="px-4 py-2.5">{statusBadge(b.status)}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <div className="inline-flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleDuplicate(b.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-1 text-[10px] font-semibold text-gray-600 hover:bg-gray-50"
-                        >
-                          <DocumentDuplicateIcon className="h-3 w-3" /> Duplicate
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteBudget(b)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[10px] font-semibold text-red-600 hover:bg-red-50"
-                        >
-                          <TrashIcon className="h-3 w-3" /> Delete
-                        </button>
-                      </div>
-                    </td>
+              <table className="w-full min-w-[30rem] text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">Name</th>
+                    <th className="px-3 py-1.5 text-left">Scope</th>
+                    <th className="px-3 py-1.5 text-left">FY</th>
+                    <th className="px-3 py-1.5 text-left">Status</th>
+                    <th className="px-3 py-1.5 text-right" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {budgets.map((b) => (
+                    <tr
+                      key={b.id}
+                      className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                    >
+                      <td className="px-3 py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenBudget(b.id)}
+                          className="font-semibold text-gray-900 transition hover:text-[#b10000]"
+                        >
+                          {b.name}
+                        </button>
+                      </td>
+                      <td className="px-3 py-1.5 text-gray-600">
+                        {b.branch?.name || "Restaurant-wide"}
+                      </td>
+                      <td className="px-3 py-1.5 tabular-nums text-gray-600">
+                        FY{b.financialYear}-{String(Number(b.financialYear) + 1).slice(-2)}
+                      </td>
+                      <td className="px-3 py-1.5"><BudgetStatusLabel status={b.status} /></td>
+                      <td className="px-3 py-1.5 text-right">
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDuplicate(b.id)}
+                            aria-label={`Duplicate ${b.name}`}
+                            title="Duplicate"
+                            className="rounded p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                          >
+                            <DocumentDuplicateIcon className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBudget(b)}
+                            aria-label={`Delete ${b.name}`}
+                            title="Delete"
+                            className="rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
+                          >
+                            <TrashIcon className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
         )}
-      </div>
+      </Panel>
     );
   }
 
   // ── CREATE VIEW ────────────────────────────────────────────────────────
   if (view === "create") {
     return (
-      <div className="space-y-4">
-        <button type="button" onClick={() => setView("list")} className="flex items-center gap-1 text-[12px] font-semibold text-gray-500 hover:text-gray-700">
-          <ArrowLeftIcon className="h-3.5 w-3.5" /> Back to Budgets
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => setView("list")}
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 transition hover:text-gray-800"
+        >
+          <ArrowLeftIcon className="h-3 w-3" /> Back to Budgets
         </button>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <h3 className="mb-4 text-[15px] font-bold text-gray-900">Create Budget</h3>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-gray-600">Budget Name</label>
+        <Panel
+          title="Create Budget"
+          trailing={
+            <button
+              type="button"
+              onClick={handleCreate}
+              disabled={saving}
+              className="rounded-md bg-[#b10000] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000] disabled:opacity-50"
+            >
+              {saving ? "Creating…" : "Create Budget"}
+            </button>
+          }
+        >
+          <div className="grid grid-cols-1 gap-2 border-b border-gray-100 px-3 py-2 sm:grid-cols-3">
+            <Field label="Budget Name">
               <input
                 type="text"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 placeholder="e.g. FY26-27 Operating Budget"
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-red-300 focus:bg-white"
+                className={`${FIELD_CLASS} px-2 py-1.5`}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-gray-600">Financial Year (starting year)</label>
+            </Field>
+            <Field label="Financial Year (starting year)">
               <input
                 type="number"
                 value={formFy}
                 onChange={(e) => setFormFy(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-red-300 focus:bg-white"
+                className={`${FIELD_CLASS} px-2 py-1.5`}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-gray-600">Scope</label>
+            </Field>
+            <Field label="Scope">
               <select
                 value={formBranchId}
                 onChange={(e) => setFormBranchId(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-red-300 focus:bg-white"
+                className={`${FIELD_CLASS} px-2 py-1.5`}
               >
                 <option value="restaurant">Restaurant-wide (all branches)</option>
                 {(branches || []).map((b: any) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
               </select>
-            </div>
+            </Field>
           </div>
 
-          <p className="mb-3 mt-5 text-[11px] text-gray-500">
-            Set a monthly default for each category — this auto-generates all 12 months. You can edit individual months afterward.
+          <p className="border-b border-gray-100 bg-gray-50 px-3 py-1.5 text-[10px] text-gray-500">
+            Set a monthly default for each category — this auto-generates all 12 months. Individual
+            months stay editable afterwards.
           </p>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {BUDGET_CATEGORIES.map((cat) => (
-              <div key={cat.key}>
-                <label className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-gray-600">
-                  {cat.label}
-                  {cat.isFixed && (
-                    <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700">
-                      Auto-filled
-                    </span>
-                  )}
-                </label>
-                <div className="relative">
-                  {cat.unit === "currency" && (
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">₹</span>
-                  )}
-                  <input
-                    type="number" {...nonNegative}
-                    value={formDefaults[cat.key] ?? ""}
-                    onChange={(e) => setFormDefaults((prev) => ({ ...prev, [cat.key]: e.target.value }))}
-                    placeholder="0"
-                    className={`w-full rounded-xl border border-gray-200 bg-gray-50 py-2 text-sm outline-none focus:border-red-300 focus:bg-white ${cat.unit === "currency" ? "pl-7 pr-3" : "px-3"}`}
-                  />
-                  {cat.unit === "percentage" && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">%</span>
-                  )}
+
+          <div className="divide-y divide-gray-100">
+            {BUDGET_CATEGORY_GROUPS.map((group) => (
+              <div key={group} className="px-3 py-2">
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                  {group}
+                </p>
+                <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                  {BUDGET_CATEGORIES.filter((c) => c.group === group).map((cat) => (
+                    <Field
+                      key={cat.key}
+                      label={cat.label}
+                      hint={
+                        cat.isFixed ? (
+                          <span className="font-semibold normal-case text-emerald-700">
+                            auto-filled
+                          </span>
+                        ) : undefined
+                      }
+                    >
+                      <UnitInput
+                        unit={cat.unit}
+                        {...nonNegative}
+                        value={formDefaults[cat.key] ?? ""}
+                        onChange={(e) =>
+                          setFormDefaults((prev) => ({ ...prev, [cat.key]: e.target.value }))
+                        }
+                        placeholder="0"
+                        aria-label={cat.label}
+                      />
+                    </Field>
+                  ))}
                 </div>
               </div>
             ))}
           </div>
-
-          <div className="mt-5 flex justify-end">
-            <button
-              type="button"
-              onClick={handleCreate}
-              disabled={saving}
-              className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-4 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000] disabled:opacity-50"
-            >
-              {saving ? "Creating…" : "Create Budget"}
-            </button>
-          </div>
-        </div>
+        </Panel>
       </div>
     );
   }
@@ -429,48 +453,49 @@ export default function BudgetsTab() {
   const months = fyMonths(Number(selectedBudget?.financialYear || currentFyStartYear()));
 
   return (
-    <div className="space-y-4">
-      <button type="button" onClick={async () => { if (await confirmDiscard()) setView("list"); }} className="flex items-center gap-1 text-[12px] font-semibold text-gray-500 hover:text-gray-700">
-        <ArrowLeftIcon className="h-3.5 w-3.5" /> Back to Budgets
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={async () => { if (await confirmDiscard()) setView("list"); }}
+        className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 transition hover:text-gray-800"
+      >
+        <ArrowLeftIcon className="h-3 w-3" /> Back to Budgets
       </button>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="text-[16px] font-bold text-gray-900">{selectedBudget?.name}</h3>
-          {statusBadge(selectedBudget?.status)}
-          {gridDirty && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-              Unsaved changes
-            </span>
-          )}
-          <span className="text-[11px] text-gray-400">
-            {selectedBudget?.branch?.name || "Restaurant-wide"} · FY{selectedBudget?.financialYear}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-gray-200 bg-white px-3 py-2">
+        <h3 className="text-[14px] font-bold text-gray-900">{selectedBudget?.name}</h3>
+        <BudgetStatusLabel status={selectedBudget?.status} />
+        <span className="text-[11px] text-gray-400">
+          {selectedBudget?.branch?.name || "Restaurant-wide"} · FY{selectedBudget?.financialYear}
+        </span>
+        {gridDirty && (
+          <span className="text-[11px] font-semibold text-amber-700">Unsaved changes</span>
+        )}
+
+        <div className="ml-auto flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={async () => { if (await confirmDiscard()) handleCopyToNextYear(selectedBudget); }}
-            className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+            className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"
           >
-            <DocumentDuplicateIcon className="h-3.5 w-3.5" /> Copy to Next Year
+            <DocumentDuplicateIcon className="h-3 w-3" /> Copy to Next Year
           </button>
           {selectedBudget?.status !== "PUBLISHED" && (
             <button
               type="button"
               onClick={() => handleSetStatus("PUBLISHED")}
-              className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[12px] font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-100"
+              className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50"
             >
-              <CheckCircleIcon className="h-3.5 w-3.5" /> Publish
+              <CheckCircleIcon className="h-3 w-3" /> Publish
             </button>
           )}
           {selectedBudget?.status !== "ARCHIVED" && (
             <button
               type="button"
               onClick={() => handleSetStatus("ARCHIVED")}
-              className="flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-700 shadow-sm transition hover:bg-amber-100"
+              className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-50"
             >
-              <ArchiveBoxIcon className="h-3.5 w-3.5" /> Archive
+              <ArchiveBoxIcon className="h-3 w-3" /> Archive
             </button>
           )}
           <button
@@ -478,63 +503,65 @@ export default function BudgetsTab() {
             onClick={handleSaveGrid}
             disabled={saving || !gridDirty}
             title={gridDirty ? "Save the numbers in the grid" : "Nothing to save"}
-            className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000] disabled:opacity-50"
+            className="flex items-center gap-1 rounded-md bg-[#b10000] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000] disabled:opacity-50"
           >
-            <CheckIcon className="h-3.5 w-3.5" /> {saving ? "Saving…" : gridDirty ? "Save Changes" : "Saved"}
+            <CheckIcon className="h-3 w-3" /> {saving ? "Saving…" : gridDirty ? "Save Changes" : "Saved"}
           </button>
           <button
             type="button"
             onClick={() => handleDeleteBudget(selectedBudget)}
-            className="flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-600 shadow-sm transition hover:bg-red-100"
+            aria-label="Delete budget"
+            title="Delete"
+            className="rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
           >
-            <TrashIcon className="h-3.5 w-3.5" /> Delete
+            <TrashIcon className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
       {BUDGET_CATEGORY_GROUPS.map((group) => (
-        <div key={group} className="overflow-hidden rounded-xl border border-gray-200">
-          <div className="bg-gray-50 px-4 py-2 text-[12px] font-bold text-gray-900">{group}</div>
+        <Panel key={group} title={group}>
           <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="w-full text-[11px]">
-              <thead>
-                <tr className="border-t border-gray-100 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                  <th className="sticky left-0 bg-white px-3 py-2 text-left">Category</th>
-                  {months.map((m) => (
-                    <th key={`${m.year}-${m.month}`} className="min-w-[70px] px-2 py-2 text-center">
-                      {MONTH_NAMES[m.month - 1]}'{String(m.year).slice(-2)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {BUDGET_CATEGORIES.filter((c) => c.group === group).map((cat) => (
-                  <tr key={cat.key} className="border-t border-gray-100">
-                    <td className="sticky left-0 whitespace-nowrap bg-white px-3 py-1.5 font-medium text-gray-700">
-                      {cat.label}
-                    </td>
-                    {months.map((m) => {
-                      const key = `${cat.key}:${m.year}:${m.month}`;
-                      return (
-                        <td key={key} className="px-1 py-1">
-                          <input
-                            type="number" {...nonNegative}
-                            value={gridValues[key] ?? ""}
-                            onChange={(e) => handleGridChange(cat.key, m.year, m.month, e.target.value)}
-                            placeholder="0"
-                            className="w-full rounded-lg border border-gray-200 bg-gray-50 px-1.5 py-1 text-center text-[11px] outline-none focus:border-red-300 focus:bg-white"
-                          />
-                        </td>
-                      );
-                    })}
+              <table className="w-full text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="sticky left-0 z-10 bg-gray-50 px-3 py-1.5 text-left">Category</th>
+                    {months.map((m) => (
+                      <th key={`${m.year}-${m.month}`} className="min-w-[64px] px-1.5 py-1.5 text-center">
+                        {MONTH_NAMES[m.month - 1]}'{String(m.year).slice(-2)}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {BUDGET_CATEGORIES.filter((c) => c.group === group).map((cat) => (
+                    <tr key={cat.key} className="border-t border-gray-100">
+                      <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-1 font-semibold text-gray-800">
+                        {cat.label}
+                      </td>
+                      {months.map((m) => {
+                        const key = `${cat.key}:${m.year}:${m.month}`;
+                        return (
+                          <td key={key} className="px-0.5 py-0.5">
+                            <input
+                              type="number" {...nonNegative}
+                              value={gridValues[key] ?? ""}
+                              onChange={(e) => handleGridChange(cat.key, m.year, m.month, e.target.value)}
+                              placeholder="0"
+                              aria-label={`${cat.label} ${MONTH_NAMES[m.month - 1]} ${m.year}`}
+                              className="w-full rounded border border-gray-200 bg-white px-1 py-1 text-center text-[11px] tabular-nums text-gray-900 outline-none transition focus:border-[#b10000]"
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
-        </div>
+        </Panel>
       ))}
     </div>
   );

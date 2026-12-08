@@ -1,7 +1,13 @@
 import { useState } from "react";
 import dayjs from "dayjs";
-import { CheckIcon, PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import {
+  CheckIcon,
+  ClipboardDocumentListIcon,
+  PlusIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import { useAppSelector } from "@/store";
+import { Panel } from "@/components/common/dashboardUi";
 import {
   useGetLeaveRequestsQuery,
   useCreateLeaveRequestMutation,
@@ -160,7 +166,7 @@ export default function LeaveManagementTab({ allStaff }: LeaveManagementTabProps
       key: "dates",
       header: "Dates",
       render: (r) => (
-        <span className="text-gray-700">
+        <span className="tabular-nums text-gray-700">
           {dayjs(r.startDate).format("DD MMM YYYY")} – {dayjs(r.endDate).format("DD MMM YYYY")}
         </span>
       ),
@@ -204,7 +210,7 @@ export default function LeaveManagementTab({ allStaff }: LeaveManagementTabProps
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {error && (
         <Alert variant="danger" title="Couldn't load leave requests">
           Something went wrong fetching leave requests for this branch. Try switching filters or refreshing.
@@ -216,31 +222,38 @@ export default function LeaveManagementTab({ allStaff }: LeaveManagementTabProps
         </Alert>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex overflow-hidden rounded-xl border border-gray-200 bg-white">
-          {STATUS_FILTERS.map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`px-3.5 py-2 text-[12px] font-semibold transition ${
-                statusFilter === s ? "bg-[#b10000] text-white" : "text-gray-600 hover:bg-gray-50"
-              }`}
+      {/* The filter strip and the Add control sit in the panel header rather
+          than in a bar of their own — one bordered block per section. */}
+      <Panel
+        title="Leave Requests"
+        icon={ClipboardDocumentListIcon}
+        trailing={
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <div className="flex divide-x divide-gray-200 border border-gray-200 bg-white">
+              {STATUS_FILTERS.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setStatusFilter(s)}
+                  aria-pressed={statusFilter === s}
+                  className={`px-3 py-1 text-[11px] font-semibold transition ${
+                    statusFilter === s ? "bg-[#b10000] text-white" : "text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  {s.charAt(0) + s.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
+            <Button
+              size="sm"
+              leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
+              onClick={openAddDialog}
+              disabled={allStaff.length === 0}
             >
-              {s.charAt(0) + s.slice(1).toLowerCase()}
-            </button>
-          ))}
-        </div>
-        <Button
-          size="sm"
-          leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
-          onClick={openAddDialog}
-          disabled={allStaff.length === 0}
-        >
-          Add Leave Request
-        </Button>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+              Add Leave Request
+            </Button>
+          </div>
+        }
+      >
         <DataTable
           columns={columns}
           rows={requests} pageSize={10} rowNoun="leave requests"
@@ -251,7 +264,7 @@ export default function LeaveManagementTab({ allStaff }: LeaveManagementTabProps
           emptyTitle="No leave requests found"
           emptyDescription="Leave requests submitted by or on behalf of staff for this branch will show up here."
         />
-      </div>
+      </Panel>
 
       <Dialog
         open={dialogOpen}

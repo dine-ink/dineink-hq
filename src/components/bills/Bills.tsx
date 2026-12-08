@@ -10,6 +10,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { SearchBar, Pagination, usePagination } from "@/design";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { Skeleton } from "@/components/common/dashboardUi";
 import { clampToToday, todayISO } from "@/utils/dates";
 
 export default function Bills() {
@@ -22,6 +23,7 @@ export default function Bills() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [selectedBill, setSelectedBill] = useState<any>(null);
 
   useEffect(() => {
@@ -38,6 +40,7 @@ export default function Bills() {
     }
     try {
       setLoading(true);
+      setError("");
       // The date filter below used to be purely client-side, re-filtering
       // whatever the backend happened to return — but the backend had no
       // date bound of its own and was capped to the 200 most recent bills,
@@ -53,9 +56,19 @@ export default function Bills() {
         { signal, headers: { Authorization: `Bearer ${token}` } },
       );
       const data = await res.json();
-      if (data.success) setBills(data.bills);
+      // `success` is this API's envelope, and it is what the rest of the app
+      // checks — a non-2xx still carries it, and a response that is not JSON
+      // at all throws above and lands in the catch.
+      if (!data?.success) {
+        throw new Error(data?.message || "Couldn't load bills");
+      }
+      setBills(data.bills ?? []);
     } catch (err) {
-      if (err instanceof DOMException) return;
+      // An aborted request is the effect cleaning up after itself, not a
+      // failure — anything else is, and used to vanish silently.
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setBills([]);
+      setError(err instanceof Error ? err.message : "Couldn't load bills");
     } finally {
       setLoading(false);
     }
@@ -102,13 +115,6 @@ export default function Bills() {
     ? Math.round(totalSales / paidBills.length)
     : 0;
 
-  const AVATAR_GRADS = [
-    "from-red-500 to-pink-500",
-    "from-blue-500 to-indigo-500",
-    "from-emerald-500 to-teal-500",
-    "from-orange-500 to-amber-500",
-    "from-violet-500 to-purple-500",
-  ];
   const ORDER_BADGE: Record<string, string> = {
     DINE_IN: "bg-blue-50 text-blue-600",
     ONLINE: "bg-violet-50 text-violet-600",
@@ -117,31 +123,28 @@ export default function Bills() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-red-500" />
-          <p className="text-[12px] text-gray-500">Loading bills...</p>
-        </div>
+      <div className="space-y-2">
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-96 w-full" />
+        <span className="sr-only">Loading bills...</span>
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
-      <div className="mx-auto flex w-full flex-col gap-3">
-        {/* ── HEADER ─────────────────────────────────────── */}
-        <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
-          <div className="absolute -right-10 -top-10 h-24 w-24 rounded-full bg-red-100/50 blur-3xl" />
-          <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b10000] shadow-sm">
+    <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        <div className="border border-gray-200 bg-white px-3 py-2.5">
+          <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#b10000]">
                 <ReceiptPercentIcon className="h-4 w-4 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-black tracking-tight text-gray-900">
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
                   Billing Overview
                 </h1>
-                <p className="mt-0.5 text-[12px] text-gray-500">
+                <p className="text-[11px] leading-tight text-gray-500">
                   Revenue, payments and transaction history
                 </p>
               </div>
@@ -191,21 +194,15 @@ export default function Bills() {
                 return (
                   <div
                     key={k.label}
-                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 shadow-sm ${k.cls}`}
+                    className="flex items-center gap-2 border border-gray-200 bg-white px-2.5 py-1.5"
                   >
-                    <div
-                      className={`flex h-6 w-6 items-center justify-center rounded-lg ${k.icon_bg}`}
-                    >
-                      <Icon className={`h-3 w-3 ${k.icon_cls}`} />
-                    </div>
+                    <Icon className={`h-3.5 w-3.5 shrink-0 ${k.icon_cls}`} />
                     <div>
-                      <p
-                        className={`text-[8px] font-bold uppercase tracking-[0.12em] ${k.val} opacity-70`}
-                      >
+                      <p className="text-[9px] font-bold uppercase tracking-wide text-gray-500">
                         {k.label}
                       </p>
                       <p
-                        className={`text-[13px] font-black leading-none ${k.val}`}
+                        className={`text-[13px] font-bold leading-none tabular-nums ${k.val}`}
                       >
                         {k.value}
                       </p>
@@ -217,25 +214,32 @@ export default function Bills() {
           </div>
         </div>
 
+        {/* A failed load used to be indistinguishable from a branch with no
+            bills — both rendered the empty table. */}
+        {error && (
+          <p
+            role="alert"
+            className="border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700"
+          >
+            {error}
+          </p>
+        )}
+
         {/* ── BILLS TABLE ────────────────────────────────── */}
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="overflow-hidden border border-gray-200 bg-white">
           {/* Table header */}
-          <div className="border-b border-gray-100 px-5 py-3">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <div className="inline-flex rounded-full bg-[#b10000]/10 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[#b10000]">
-                  Transactions
-                </div>
-                <h2 className="mt-1.5 text-[17px] font-bold text-gray-900">
+                <h2 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Recent Bills
                 </h2>
-                <p className="mt-0.5 text-[11px] text-gray-500">
-                  Billing history · {filtered.length} records · click a row to
-                  view details
+                <p className="text-[10px] text-gray-500">
+                  {filtered.length} records · click a row for details
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-2.5 h-9">
+                <div className="flex items-center gap-1.5 border border-gray-200 bg-white px-2.5 h-9">
                   <CalendarDaysIcon className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                   <input
                     type="date"
@@ -278,7 +282,7 @@ export default function Bills() {
                     setStatusFilter(e.target.value);
                     pager.setPage(1);
                   }}
-                  className="h-9 rounded-xl border border-gray-200 bg-white px-3 text-[12px] text-gray-700 outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-100"
+                  className="h-9 border border-gray-200 bg-white px-3 text-[12px] text-gray-700 outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-100"
                 >
                   <option value="ALL">All Status</option>
                   <option value="PAID">Paid</option>
@@ -314,7 +318,7 @@ export default function Bills() {
                   ].map((h) => (
                     <th
                       key={h}
-                      className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400"
+                      className="px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
                     >
                       {h}
                     </th>
@@ -332,28 +336,22 @@ export default function Bills() {
                       b.customerPhone || b.customer?.phone || "—";
                     const billStatus = b.paymentStatus || b.status || "—";
                     const billNo = b.billNo || b.orderNo || `#${b.id}`;
-                    const grad =
-                      AVATAR_GRADS[
-                        (custName.charCodeAt(0) || 0) % AVATAR_GRADS.length
-                      ];
                     return (
                       <tr
                         key={b.id}
                         onClick={() => setSelectedBill(b)}
                         className="cursor-pointer border-b border-gray-50 transition hover:bg-red-50/40"
                       >
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-1.5">
                           <p className="font-bold text-gray-900">{billNo}</p>
                           <p className="text-[10px] text-gray-400">
                             ID #{b.id}
                           </p>
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-1.5">
                           <div className="flex items-center gap-2">
-                            <div
-                              className={`flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br ${grad} text-[10px] font-bold text-white`}
-                            >
-                              {custName.charAt(0).toUpperCase()}
+                            <div className="flex h-6 w-6 shrink-0 items-center justify-center bg-gray-100 text-[10px] font-bold text-gray-600">
+                              {custName.charAt(0).toUpperCase() || "?"}
                             </div>
                             <div>
                               <p className="font-semibold text-gray-900">
@@ -365,27 +363,27 @@ export default function Bills() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-1.5">
                           <span
-                            className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${ORDER_BADGE[b.orderType] || "bg-gray-100 text-gray-600"}`}
+                            className={`inline-flex px-2 py-0.5 text-[10px] font-semibold ${ORDER_BADGE[b.orderType] || "bg-gray-100 text-gray-600"}`}
                           >
                             {(b.orderType || "—").replace("_", " ")}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5">
-                          <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">
+                        <td className="px-3 py-1.5">
+                          <span className="inline-flex bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">
                             {b.paymentMethod || "—"}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5">
-                          <p className="font-bold text-emerald-600">
+                        <td className="px-3 py-1.5">
+                          <p className="font-bold tabular-nums text-gray-900">
                             ₹{Number(b.total || 0).toLocaleString("en-IN")}
                           </p>
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-1.5">
                           <div className="flex flex-col gap-1">
                             <span
-                              className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              className={`inline-flex px-2 py-0.5 text-[10px] font-semibold ${
                                 billStatus === "PAID"
                                   ? "bg-emerald-50 text-emerald-600"
                                   : billStatus === "CANCELLED"
@@ -397,7 +395,7 @@ export default function Bills() {
                             </span>
                             {b.orderStatus && (
                               <span
-                                className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                className={`inline-flex px-2 py-0.5 text-[10px] font-semibold ${
                                   b.orderStatus === "COMPLETED"
                                     ? "bg-blue-50 text-blue-600"
                                     : b.orderStatus === "ACTIVE"
@@ -410,7 +408,7 @@ export default function Bills() {
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-1.5">
                           <p className="text-[12px] font-medium text-gray-700">
                             {new Date(b.createdAt).toLocaleDateString("en-IN")}
                           </p>
@@ -461,11 +459,16 @@ export default function Bills() {
             onClick={() => setSelectedBill(null)}
           />
           {/* Panel */}
-          <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Bill details"
+            className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl"
+          >
             {/* Drawer header */}
-            <div className="flex items-center justify-between border-b border-gray-100 bg-white px-5 py-4">
+            <div className="flex items-center justify-between border-b border-gray-100 bg-white px-3 py-2">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#b10000]">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#b10000]">
                   Bill Details
                 </p>
                 <h2 className="mt-0.5 text-[17px] font-black text-gray-900">
@@ -476,7 +479,7 @@ export default function Bills() {
               </div>
               <button
                 onClick={() => setSelectedBill(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-xl border border-gray-200 text-gray-400 transition hover:border-red-300 hover:bg-red-50 hover:text-red-500"
+                className="flex h-8 w-8 items-center justify-center border border-gray-200 text-gray-400 transition hover:border-red-300 hover:bg-red-50 hover:text-red-500"
               >
                 <XMarkIcon className="h-4 w-4" />
               </button>
@@ -484,7 +487,7 @@ export default function Bills() {
 
             <div className="flex-1 overflow-y-auto">
               {/* Meta info */}
-              <div className="grid grid-cols-2 gap-3 border-b border-gray-100 px-5 py-4">
+              <div className="grid grid-cols-2 gap-3 border-b border-gray-100 px-3 py-2">
                 {[
                   {
                     label: "Customer",
@@ -541,8 +544,8 @@ export default function Bills() {
               </div>
 
               {/* Items */}
-              <div className="px-5 py-4">
-                <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-400">
+              <div className="px-3 py-2">
+                <p className="mb-3 text-[10px] font-bold uppercase tracking-wide text-gray-400">
                   Items Ordered
                 </p>
                 {(selectedBill.items || []).length === 0 ? (
@@ -572,7 +575,7 @@ export default function Bills() {
                       (item: any, idx: number) => (
                         <div
                           key={item.id ?? idx}
-                          className="grid grid-cols-[1fr_48px_80px_80px] gap-2 rounded-lg px-0 py-1.5 items-center"
+                          className="grid grid-cols-[1fr_48px_80px_80px] gap-2 px-0 py-1.5 items-center"
                         >
                           <p className="text-[12px] font-semibold text-gray-800 leading-tight">
                             {item.itemName || item.name || "—"}
@@ -594,8 +597,8 @@ export default function Bills() {
               </div>
 
               {/* Financial summary */}
-              <div className="border-t border-gray-100 px-5 py-4">
-                <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-400">
+              <div className="border-t border-gray-100 px-3 py-2">
+                <p className="mb-3 text-[10px] font-bold uppercase tracking-wide text-gray-400">
                   Bill Summary
                 </p>
                 <div className="flex flex-col gap-2">
@@ -642,7 +645,7 @@ export default function Bills() {
                       </div>
                     ))}
 
-                  <div className="mt-1 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2.5">
+                  <div className="mt-1 flex items-center justify-between bg-gray-50 px-3 py-2.5">
                     <p className="text-[13px] font-black text-gray-900">
                       Total
                     </p>
@@ -652,7 +655,7 @@ export default function Bills() {
                   </div>
 
                   {selectedBill.notes && (
-                    <div className="mt-1 rounded-xl border border-gray-100 bg-yellow-50/60 px-3 py-2">
+                    <div className="mt-1 border border-gray-100 bg-yellow-50/60 px-3 py-2">
                       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-yellow-600">
                         Notes
                       </p>

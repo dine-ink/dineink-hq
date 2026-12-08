@@ -15,10 +15,10 @@ interface DayAnalysisTabProps {
 
 export default function DayAnalysisTab({ heatmapData }: DayAnalysisTabProps) {
   return (
-          <div className="space-y-3">
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+          <div className="space-y-2">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Day of Week — Full Breakdown
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -40,7 +40,7 @@ export default function DayAnalysisTab({ heatmapData }: DayAnalysisTabProps) {
                       ].map((h) => (
                         <th
                           key={h}
-                          className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
+                          className="px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
                         >
                           {h}
                         </th>
@@ -67,10 +67,10 @@ export default function DayAnalysisTab({ heatmapData }: DayAnalysisTabProps) {
                           key={d.day}
                           className={`border-b border-gray-50 hover:bg-gray-50/60 ${isTop ? "bg-emerald-50/30" : ""}`}
                         >
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-2">
                             <div className="flex items-center gap-2">
                               {isTop && (
-                                <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700">
+                                <span className="bg-emerald-100 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700">
                                   BEST
                                 </span>
                               )}
@@ -79,20 +79,20 @@ export default function DayAnalysisTab({ heatmapData }: DayAnalysisTabProps) {
                               </p>
                             </div>
                           </td>
-                          <td className="px-4 py-3 font-bold text-gray-900">
+                          <td className="px-3 py-2 font-bold text-gray-900">
                             ₹{d.revenue.toLocaleString("en-IN")}
                           </td>
-                          <td className="px-4 py-3 text-gray-700">
+                          <td className="px-3 py-2 text-gray-700">
                             {d.orders}
                           </td>
-                          <td className="px-4 py-3 text-gray-600">
+                          <td className="px-3 py-2 text-gray-600">
                             ₹{d.avgBill.toLocaleString("en-IN")}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-2">
                             <div className="flex items-center gap-2">
-                              <div className="h-2 w-28 overflow-hidden rounded-full bg-gray-100">
+                              <div className="h-2 w-28 overflow-hidden bg-gray-100">
                                 <div
-                                  className="h-full rounded-full bg-[#b10000]"
+                                  className="h-full bg-[#b10000]"
                                   style={{ width: `${pct}%` }}
                                 />
                               </div>
@@ -101,9 +101,9 @@ export default function DayAnalysisTab({ heatmapData }: DayAnalysisTabProps) {
                               </span>
                             </div>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-2">
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${d.revenue === 0 ? "bg-gray-100 text-gray-400" : pct >= 20 ? "bg-emerald-50 text-emerald-600" : pct >= 12 ? "bg-blue-50 text-blue-600" : "bg-gray-100 text-gray-500"}`}
+                              className={`px-2.5 py-0.5 text-[10px] font-semibold ${d.revenue === 0 ? "bg-gray-100 text-gray-400" : pct >= 20 ? "bg-emerald-50 text-emerald-600" : pct >= 12 ? "bg-blue-50 text-blue-600" : "bg-gray-100 text-gray-500"}`}
                             >
                               {d.revenue === 0
                                 ? "No Data"

@@ -249,7 +249,7 @@ export default function DiscountCodesTab() {
                       onClick={() => handleToggleActive(dc)}
                       aria-pressed={dc.isActive}
                       title={dc.isActive ? "Click to deactivate" : "Click to activate"}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                      className={`px-2.5 py-1 text-[11px] font-bold transition ${
                         dc.isActive ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200" : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                       }`}
                     >

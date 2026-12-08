@@ -16,18 +16,17 @@ export interface PageHeaderProps {
 // updates every page's header at once.
 export function PageHeader({ icon, title, subtitle, actions }: PageHeaderProps) {
   return (
-    <div className="relative overflow-hidden rounded-card border border-surface-border bg-surface-card px-4 py-3 shadow-card">
-      <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-primary-100/40 blur-3xl" aria-hidden="true" />
-      <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-center gap-3">
+    <div className="border border-surface-border bg-surface-card px-3 py-2.5">
+      <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex items-center gap-2.5">
           {icon && (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-primary-600 shadow-card">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-primary-600">
               {icon}
             </div>
           )}
           <div>
-            <h1 className="text-xl font-black tracking-tight text-gray-900">{title}</h1>
-            {subtitle && <p className="mt-0.5 text-[12px] text-gray-500">{subtitle}</p>}
+            <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">{title}</h1>
+            {subtitle && <p className="text-[11px] leading-tight text-gray-500">{subtitle}</p>}
           </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}

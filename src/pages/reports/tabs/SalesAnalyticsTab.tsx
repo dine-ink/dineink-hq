@@ -24,12 +24,12 @@ interface SalesAnalyticsTabProps {
 export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills, dineInRevenue, takeawayRevenue, deliveryRevenue, paymentBreakdown, bills }: SalesAnalyticsTabProps) {
   const billPager = usePagination(bills, 10);
   return (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {/* PAYMENT METHOD BREAKDOWN */}
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Payment Method Revenue
                   </h3>
                 </div>
@@ -41,7 +41,7 @@ export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills
                           ? Math.round((data.amount / totalRevenue) * 100)
                           : 0;
                       return (
-                        <div key={method} className="px-4 py-3">
+                        <div key={method} className="px-3 py-2">
                           <div className="flex items-center justify-between">
                             <p className="text-[13px] font-semibold text-gray-900">
                               {method}
@@ -55,9 +55,9 @@ export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills
                               </p>
                             </div>
                           </div>
-                          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                          <div className="mt-2 h-1.5 overflow-hidden bg-gray-100">
                             <div
-                              className="h-full rounded-full bg-[#b10000] transition-all"
+                              className="h-full bg-[#b10000] transition-all"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -77,13 +77,13 @@ export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills
               </div>
 
               {/* ORDER TYPE SPLIT */}
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-4 py-3">
-                  <h3 className="text-[15px] font-bold text-gray-900">
+              <div className="overflow-hidden border border-gray-200 bg-white">
+                <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Order Channel Performance
                   </h3>
                 </div>
-                <div className="space-y-3 p-4">
+                <div className="space-y-2 p-4">
                   {[
                     {
                       label: "Dine In",
@@ -127,9 +127,9 @@ export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills
                             </span>
                           </p>
                         </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100">
+                        <div className="mt-1.5 h-2 overflow-hidden bg-gray-100">
                           <div
-                            className={`h-full rounded-full ${row.bg} transition-all`}
+                            className={`h-full ${row.bg} transition-all`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -144,18 +144,18 @@ export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills
             </div>
 
             {/* BILLS SUMMARY */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3 flex items-center justify-between">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 bg-gray-50 px-3 py-2 flex items-center justify-between">
                 <div>
-                  <h3 className="text-[15px] font-bold text-gray-900">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                     Bills Summary
                   </h3>
                   <p className="mt-0.5 text-[11px] text-gray-500">
                     Payment status breakdown
                   </p>
                 </div>
-                <div className="flex gap-3">
-                  <div className="rounded-lg bg-emerald-50 px-3 py-2 text-center">
+                <div className="flex gap-2">
+                  <div className="bg-emerald-50 px-3 py-2 text-center">
                     <p className="text-[11px] font-semibold text-emerald-700">
                       {paidBills.length} Paid
                     </p>
@@ -166,7 +166,7 @@ export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills
                         .toLocaleString("en-IN")}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-center">
+                  <div className="border border-red-100 bg-red-50 px-3 py-2 text-center">
                     <p className="text-[11px] font-semibold text-red-700">
                       {unpaidBills.length} Unpaid
                     </p>
@@ -197,7 +197,7 @@ export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills
                       ].map((h) => (
                         <th
                           key={h}
-                          className="px-4 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
+                          className="px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wide text-gray-400"
                         >
                           {h}
                         </th>
@@ -210,40 +210,40 @@ export default function SalesAnalyticsTab({ totalRevenue, paidBills, unpaidBills
                         key={b.id}
                         className="border-b border-gray-50 hover:bg-gray-50/60"
                       >
-                        <td className="px-4 py-2 font-semibold text-gray-900">
+                        <td className="px-3 py-1.5 font-semibold text-gray-900">
                           {b.billNo}
                         </td>
-                        <td className="px-4 py-2 text-gray-600">
+                        <td className="px-3 py-1.5 text-gray-600">
                           {b.customer?.name || "Guest"}
                         </td>
-                        <td className="px-4 py-2">
-                          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-700">
+                        <td className="px-3 py-1.5">
+                          <span className="bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-700">
                             {b.orderType}
                           </span>
                         </td>
-                        <td className="px-4 py-2 text-gray-600">
+                        <td className="px-3 py-1.5 text-gray-600">
                           {b.paymentMethod}
                         </td>
-                        <td className="px-4 py-2 text-gray-700">
+                        <td className="px-3 py-1.5 text-gray-700">
                           ₹{Number(b.subtotal || 0).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2 text-red-600">
+                        <td className="px-3 py-1.5 text-red-600">
                           ₹
                           {(
                             Number(b.cgst || 0) + Number(b.sgst || 0)
                           ).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2 text-orange-600">
+                        <td className="px-3 py-1.5 text-orange-600">
                           {Number(b.discount || 0) > 0
                             ? `-₹${Number(b.discount).toLocaleString("en-IN")}`
                             : "-"}
                         </td>
-                        <td className="px-4 py-2 font-bold text-gray-900">
+                        <td className="px-3 py-1.5 font-bold text-gray-900">
                           ₹{Number(b.total || 0).toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2">
+                        <td className="px-3 py-1.5">
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${b.status === "PAID" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-700"}`}
+                            className={`px-2 py-0.5 text-[10px] font-semibold ${b.status === "PAID" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-700"}`}
                           >
                             {b.status}
                           </span>

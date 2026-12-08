@@ -6,21 +6,28 @@ import { saveAs } from "file-saver";
 import { ArrowDownTrayIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import { useAppSelector } from "@/store";
 import { useGetBudgetsQuery, useGetBudgetVarianceQuery } from "@/store/api/budgetsApi";
-import { fmtCategoryValue } from "./budgetCategories";
+import { fmtCategoryValue, fmtSignedPercentage, signedText } from "./budgetCategories";
+import { AchievementBar, VarianceStatusLabel } from "./budgetUi";
 import MobileTableCards from "@/components/common/MobileTableCards";
-import { clampToToday, todayISO } from "@/utils/dates";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
 
 // Monthly/Quarterly/Yearly/Variance Report are all the same underlying
 // Budget vs Actual data at a different period granularity — one flexible
 // generator instead of four near-duplicate ones. Branch vs Restaurant
 // report is just a matter of which budget (branch-scoped or
 // restaurant-wide) is selected below, not a different data shape.
-const REPORT_TYPES = [
-  { key: "currentMonth", label: "Monthly Budget Report" },
-  { key: "currentQuarter", label: "Quarterly Budget Report" },
-  { key: "currentYear", label: "Yearly Budget Report" },
-  { key: "custom", label: "Variance Report (Custom Range)" },
-];
+/**
+ * The report is named after the period it covers. These were a separate
+ * "report type" dropdown whose four values were the four period keys verbatim,
+ * so picking a period and picking a report type were the same choice offered
+ * twice — the page's period control is now the only one.
+ */
+const REPORT_TITLES: Record<string, string> = {
+  currentMonth: "Monthly Budget Report",
+  currentQuarter: "Quarterly Budget Report",
+  currentYear: "Yearly Budget Report",
+  custom: "Variance Report (Custom Range)",
+};
 
 // Same local-date helper as FinancialStatements.tsx — avoids the UTC-slice
 // off-by-one when the browser is ahead of UTC (IST).
@@ -29,23 +36,28 @@ const localDateStr = (iso: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export default function ReportsTab() {
+export default function ReportsTab({
+  period,
+  customFrom,
+  customTo,
+}: {
+  period: string;
+  customFrom: string;
+  customTo: string;
+}) {
   const { user } = useAppSelector((s) => s.auth);
   const restaurantId = user?.restaurantId as number;
 
   const [selectedBudgetId, setSelectedBudgetId] = useState<number | null>(null);
-  const [reportType, setReportType] = useState("currentMonth");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
 
   const { data: budgets = [] } = useGetBudgetsQuery(
     { restaurantId },
     { skip: !user?.restaurantId },
   );
 
-  const rangeReady = reportType !== "custom" || Boolean(customFrom && customTo);
+  const rangeReady = period !== "custom" || Boolean(customFrom && customTo);
   const { data: variance, isFetching: loading } = useGetBudgetVarianceQuery(
-    { restaurantId, budgetId: selectedBudgetId as number, period: reportType, from: customFrom, to: customTo },
+    { restaurantId, budgetId: selectedBudgetId as number, period, from: customFrom, to: customTo },
     { skip: !selectedBudgetId || !user?.restaurantId || !rangeReady },
   );
 
@@ -54,7 +66,7 @@ export default function ReportsTab() {
   }, [budgets]);
 
   const selectedBudget = budgets.find((b) => b.id === selectedBudgetId);
-  const reportTitle = REPORT_TYPES.find((r) => r.key === reportType)?.label || "Budget Report";
+  const reportTitle = REPORT_TITLES[period] || "Budget Report";
   const reportSubtitle = selectedBudget
     ? `${selectedBudget.name} · ${selectedBudget.branch?.name || "Restaurant-wide"} · ${variance ? `${localDateStr(variance.startDate ?? "")} to ${localDateStr(variance.endDate ?? "")}` : ""}`
     : "";
@@ -139,13 +151,15 @@ export default function ReportsTab() {
   const handlePrint = () => window.print();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2">
+          <label className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Budget</label>
           <select
             value={selectedBudgetId ?? ""}
             onChange={(e) => setSelectedBudgetId(Number(e.target.value))}
-            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
+            aria-label="Budget"
+            className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-700 outline-none focus:border-[#b10000]"
           >
             {budgets.map((b) => (
               <option key={b.id} value={b.id}>
@@ -153,79 +167,69 @@ export default function ReportsTab() {
               </option>
             ))}
           </select>
-          <select
-            value={reportType}
-            onChange={(e) => setReportType(e.target.value)}
-            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
-          >
-            {REPORT_TYPES.map((r) => (
-              <option key={r.key} value={r.key}>{r.label}</option>
-            ))}
-          </select>
-          {reportType === "custom" && (
-            <>
-              <input type="date" value={customFrom} max={customTo || todayISO()} onChange={(e) => setCustomFrom(clampToToday(e.target.value))} className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] outline-none" />
-              <span className="text-[11px] text-gray-400">to</span>
-              <input type="date" value={customTo} min={customFrom || undefined} max={todayISO()} onChange={(e) => setCustomTo(clampToToday(e.target.value))} className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] outline-none" />
-            </>
-          )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={handleExportPDF} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> PDF
-          </button>
-          <button type="button" onClick={handleExportExcel} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> Excel
-          </button>
-          <button type="button" onClick={handleExportCSV} className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50">
-            <ArrowDownTrayIcon className="h-3.5 w-3.5" /> CSV
-          </button>
-          <button type="button" onClick={handlePrint} className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000]">
-            <PrinterIcon className="h-3.5 w-3.5" /> Print
-          </button>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" onClick={handleExportPDF} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> PDF</button>
+          <button type="button" onClick={handleExportExcel} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> Excel</button>
+          <button type="button" onClick={handleExportCSV} className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"><ArrowDownTrayIcon className="h-3 w-3" /> CSV</button>
+          <button type="button" onClick={handlePrint} className="flex items-center gap-1 rounded-md bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000]"><PrinterIcon className="h-3 w-3" /> Print</button>
         </div>
       </div>
 
-      {loading && <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">Loading…</div>}
+      <Panel
+        title={reportTitle}
+        trailing={
+          !loading && variance ? <Tally>{(variance.rows ?? []).length} rows</Tally> : undefined
+        }
+      >
+        {reportSubtitle && (
+          <p className="border-b border-gray-100 px-3 py-1.5 text-[10px] text-gray-500">
+            {reportSubtitle}
+          </p>
+        )}
 
-      {!loading && variance && (
-        <div className="space-y-3">
-          <div>
-            <h3 className="text-[16px] font-bold text-gray-900">{reportTitle}</h3>
-            <p className="text-[12px] text-gray-500">{reportSubtitle}</p>
-          </div>
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+        {loading && <SkeletonRows count={6} />}
+
+        {!loading && !variance && (
+          <EmptyState title="Pick a budget to build this report." />
+        )}
+
+        {!loading && variance && (
+          <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="w-full text-[12px] min-w-[36rem]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">Category</th>
-                  <th className="px-3 py-2 text-right">Budget</th>
-                  <th className="px-3 py-2 text-right">Actual</th>
-                  <th className="px-3 py-2 text-right">Variance</th>
-                  <th className="px-3 py-2 text-right">Variance %</th>
-                  <th className="px-3 py-2 text-right">Achievement %</th>
-                  <th className="px-3 py-2 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(variance.rows ?? []).map((r: any) => (
-                  <tr key={r.category} className="border-t border-gray-100">
-                    <td className="px-4 py-2 font-medium text-gray-700">{r.label}</td>
-                    <td className="px-3 py-2 text-right text-gray-600">{fmtCategoryValue(r.budget, r.unit)}</td>
-                    <td className="px-3 py-2 text-right text-gray-900">{fmtCategoryValue(r.actual, r.unit)}</td>
-                    <td className="px-3 py-2 text-right text-gray-600">{r.variance != null ? fmtCategoryValue(r.variance, r.unit) : "—"}</td>
-                    <td className="px-3 py-2 text-right text-gray-600">{r.variancePercentage != null ? `${r.variancePercentage.toFixed(1)}%` : "—"}</td>
-                    <td className="px-3 py-2 text-right text-gray-600">{r.achievementPercentage != null ? `${r.achievementPercentage.toFixed(0)}%` : "—"}</td>
-                    <td className="px-3 py-2 text-center text-gray-500">{r.status}</td>
+              <table className="w-full min-w-[34rem] text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">Category</th>
+                    <th className="px-3 py-1.5 text-right">Budget</th>
+                    <th className="px-3 py-1.5 text-right">Actual</th>
+                    <th className="px-3 py-1.5 text-right">Variance</th>
+                    <th className="px-3 py-1.5 text-right">Variance %</th>
+                    <th className="w-28 px-3 py-1.5 text-left">Achievement</th>
+                    <th className="px-3 py-1.5 text-left">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(variance.rows ?? []).map((r: any) => (
+                    <tr key={r.category} className="border-t border-gray-100 transition-colors hover:bg-gray-50/70">
+                      <td className="px-3 py-1.5 font-semibold text-gray-800">{r.label}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-gray-500">{fmtCategoryValue(r.budget, r.unit)}</td>
+                      <td className="px-3 py-1.5 text-right font-bold tabular-nums text-gray-900">{fmtCategoryValue(r.actual, r.unit)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">{r.variance != null ? fmtCategoryValue(r.variance, r.unit) : "—"}</td>
+                      <td className={`px-3 py-1.5 text-right font-semibold tabular-nums ${signedText(r.variancePercentage)}`}>
+                        {fmtSignedPercentage(r.variancePercentage)}
+                      </td>
+                      <td className="px-3 py-1.5"><AchievementBar percentage={r.achievementPercentage} /></td>
+                      <td className="px-3 py-1.5"><VarianceStatusLabel status={r.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
-        </div>
-      )}
+        )}
+      </Panel>
     </div>
   );
 }

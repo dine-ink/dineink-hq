@@ -1,11 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import RestaurantSetupModal from "@/components/dashboard/RestaurantSetupModal";
-import { GettingStartedCard } from "@/components/onboarding";
 import StatsStrip from "@/components/StatsStrip";
-import CommonTable from "@/components/common/CommonTable";
+import ResponsiveTable, {
+  type ResponsiveColumn,
+} from "@/components/common/ResponsiveTable";
+import {
+  EmptyState,
+  Panel,
+  ScoreBar,
+  Skeleton,
+} from "@/components/common/dashboardUi";
+import { rupeeTick, tooltipFormatter } from "@/utils/chartFormatters";
 import { logoMarkClasses } from "@/components/common/logoTokens";
+import {
+  ChartPieIcon,
+  CreditCardIcon,
+  CurrencyRupeeIcon,
+  GlobeAltIcon,
+  ReceiptPercentIcon,
+  ShoppingBagIcon,
+  Squares2X2Icon,
+  FireIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import { skipToken } from "@reduxjs/toolkit/query";
 import {
   useGetMyRestaurantQuery,
@@ -32,8 +51,53 @@ import {
 } from "recharts";
 
 const TICK = { fontSize: 10, fill: "#6b7280" };
-const CHART_CARD =
-  "overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm";
+
+const rupees = (v: unknown) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
+
+/**
+ * The explanatory sentence that used to sit under each card's `<h3>`.
+ *
+ * The heading itself is now the Panel's, so the sentence moves into the header
+ * strip beside it rather than costing a second line of its own.
+ */
+function Meta({ children }: { children: ReactNode }) {
+  return (
+    <span className="shrink-0 text-[10px] text-gray-400">{children}</span>
+  );
+}
+
+/** A ranked name + bar + figure row, shared by Top Items and Top Categories. */
+function RankRow({
+  name,
+  value,
+  share,
+  tone,
+}: {
+  name: string;
+  value: number;
+  share: number;
+  tone: string;
+}) {
+  return (
+    <div className="flex items-center gap-2 px-3 py-1.5">
+      <p className="min-w-0 flex-1 truncate text-[12px] font-semibold text-gray-900">
+        {name}
+      </p>
+      {/* The bar already encodes "share of the top seller", which is all the
+          percentage beside it ever said — so it is drawn once, not printed
+          twice. */}
+      <ScoreBar
+        score={share}
+        tone={tone}
+        showValue={false}
+        className="w-16 shrink-0 sm:w-20"
+      />
+      <span className="w-10 shrink-0 text-right text-[12px] font-bold tabular-nums text-gray-900">
+        {value}
+      </span>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -70,6 +134,40 @@ export default function Dashboard() {
   const { data: reorderAlerts } = useGetReorderAlertsQuery(
     user?.restaurantId ? { restaurantId: user.restaurantId } : skipToken,
   );
+
+  /**
+   * Dismissing the low-stock banner.
+   *
+   * Keyed by which ingredients are actually low, not by a plain "hidden" flag.
+   * A permanent dismissal on a live stock warning is a way to stop being told
+   * about a problem that is still happening — and a dismissal that resets on
+   * every reload is not a dismissal at all. Keying on the alert set means
+   * "I have seen these three" sticks, while a fourth ingredient dropping below
+   * its reorder level brings the banner back, because that is news.
+   */
+  const stockAlertKey = reorderAlerts?.alerts
+    ? (reorderAlerts.alerts as any[])
+        .map((a) => a.name)
+        .sort()
+        .join("|")
+    : "";
+  const [dismissedStockKey, setDismissedStockKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem("dashboard.stockAlertDismissed") ?? "";
+    } catch {
+      // Private windows and blocked site data throw on access.
+      return "";
+    }
+  });
+  const stockAlertDismissed = !!stockAlertKey && dismissedStockKey === stockAlertKey;
+  const dismissStockAlert = () => {
+    setDismissedStockKey(stockAlertKey);
+    try {
+      localStorage.setItem("dashboard.stockAlertDismissed", stockAlertKey);
+    } catch {
+      // Dismissal still holds for this session if storage is unavailable.
+    }
+  };
 
   const { data: financeSummary } = useGetFinanceSummaryQuery(
     scope && from && to ? { ...scope, from, to } : skipToken,
@@ -179,14 +277,127 @@ export default function Dashboard() {
   const dashboardRevenue: number | null =
     financeSummary?.current?.revenue ?? null;
 
+  /**
+   * Hoisted out of the render, and read through `.length`.
+   *
+   * These lists used to be built inline and fall back with `|| <empty state>`.
+   * `[].map(…)` is an empty *array*, which is truthy, so the fallback only ever
+   * fired while `recentOrders` itself was undefined — a period with bills but
+   * no online ones rendered a panel with nothing at all in it, rather than
+   * "No live orders".
+   */
+  const onlineOrders = (analytics?.recentOrders || [])
+    .filter((o: any) => o.orderType === "ONLINE")
+    .slice(0, 4);
+  const topItems = (analytics?.topItems || []).slice(0, 5);
+  const topItemsMax = Math.max(
+    ...topItems.map((i: any) => i.quantity),
+    1,
+  );
+  const topCategories = (analytics?.topCategories || []).slice(0, 5);
+  const topCategoriesMax = Math.max(
+    ...topCategories.map((c: any) => c.quantity),
+    1,
+  );
+  // `max` used to be recomputed inside the row loop, once per payment method.
+  const paymentSplit = Object.entries(analytics?.paymentSplit || {});
+  const paymentMax = Math.max(...paymentSplit.map(([, v]) => Number(v)), 1);
+  const recentOrders = (analytics?.recentOrders || []).slice(0, 8);
+
+  const recentOrderColumns: ResponsiveColumn<any>[] = [
+    {
+      header: "Bill No",
+      primary: true,
+      render: (r) => (
+        <p className="text-[12px] font-bold tabular-nums text-gray-900">
+          {r.billNo}
+        </p>
+      ),
+    },
+    {
+      header: "Customer",
+      render: (r) => (
+        <div className="min-w-0">
+          <p className="truncate text-[12px] font-semibold text-gray-900">
+            {r.customer?.name || "—"}
+          </p>
+          <p className="truncate text-[10px] tabular-nums text-gray-400">
+            {r.customer?.phone || "—"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      // Plain text, not a tinted pill. Order type and payment method are
+      // categories, not states worth flagging — three filled colours per row
+      // made every row read as though something were wrong with it.
+      header: "Type",
+      render: (r) => (
+        <span className="text-[11px] text-gray-600">
+          {String(r.orderType || "—").replace("_", " ")}
+        </span>
+      ),
+    },
+    {
+      header: "Payment",
+      render: (r) => (
+        <span className="text-[11px] text-gray-600">{r.paymentMethod}</span>
+      ),
+    },
+    {
+      header: "Amount",
+      align: "right",
+      render: (r) => (
+        <span className="text-[12px] font-semibold tabular-nums text-gray-900">
+          {rupees(r.total)}
+        </span>
+      ),
+    },
+    {
+      // The one column where colour earns its place: unpaid is a thing to act
+      // on, so it gets the square and the coloured label.
+      header: "Status",
+      badge: true,
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className={`h-2 w-2 shrink-0 ${r.status === "PAID" ? "bg-emerald-500" : "bg-red-500"}`}
+          />
+          <span
+            className={`text-[11px] font-semibold ${r.status === "PAID" ? "text-emerald-700" : "text-red-700"}`}
+          >
+            {r.status}
+          </span>
+        </span>
+      ),
+    },
+    {
+      header: "Date",
+      align: "right",
+      render: (r) => (
+        <span className="text-[11px] tabular-nums text-gray-500">
+          {new Date(r.createdAt).toLocaleDateString()}
+        </span>
+      ),
+    },
+  ];
+
   if (hasRestaurant === null) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-red-500" />
-          <p className="text-[12px] text-gray-500">Loading dashboard...</p>
+      <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+        {/* The full-height centred spinner this replaced left most of the
+            viewport empty. Skeletons hold the shape the page is about to fill
+            instead, so nothing jumps when the first response lands. */}
+        <div className="flex w-full flex-col gap-2">
+          <div className="flex items-center gap-2 border border-gray-200 bg-white px-3 py-2.5">
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-200 border-t-[#b10000]" />
+            <p className="text-[12px] text-gray-500">Loading dashboard...</p>
+          </div>
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-56 w-full" />
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -199,139 +410,101 @@ export default function Dashboard() {
             setOpen={setShowSetupModal}
           />
         )}
-        <div className="relative overflow-hidden rounded-xl border border-white/40 bg-gradient-to-br from-white to-red-50/60 shadow-sm">
-          <div className="pointer-events-none absolute left-[-80px] top-[-80px] h-[220px] w-[220px] rounded-full bg-red-200/30 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-[-80px] right-[-60px] h-[220px] w-[220px] rounded-full bg-pink-200/30 blur-3xl" />
-          <div className="relative z-10 w-full overflow-hidden rounded-2xl border border-white/60 bg-white/80 shadow-xl backdrop-blur-2xl">
-            <div className="relative overflow-hidden bg-gradient-to-r from-[#b10000] to-[#8f0000] px-10 py-8">
-              <div className="pointer-events-none absolute right-[-60px] top-[-60px] h-[180px] w-[180px] rounded-full bg-white/10 blur-3xl" />
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-white/15 shadow-lg backdrop-blur">
-                  <svg
-                    className="h-7 w-7 text-white"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={1.8}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3 10h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"
-                    />
-                  </svg>
-                </div>
-                <h1 className="mt-4 text-3xl font-black tracking-tight text-white">
+        {/* First-run state. It was three stacked gradients, two blurred blobs,
+            a 3xl headline and three hover-lifting emoji cards — roughly a
+            screenful to say "press this button". Same words, same button, in
+            the panel idiom the rest of the app uses. */}
+        <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+          <div className="border border-gray-200 bg-white">
+            <div className="flex flex-wrap items-center gap-2.5 px-3 py-2.5">
+              <div className={logoMarkClasses("onLight", "sm")}>D</div>
+              <div className="min-w-0">
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
                   Welcome to DineInk
                 </h1>
-                <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-red-100">
+                <p className="text-[11px] leading-tight text-gray-500">
                   Set up your restaurant to unlock billing, menu management,
                   staff operations and AI-powered analytics.
                 </p>
+              </div>
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-[10px] text-gray-400">
+                  Takes less than 5 minutes
+                </span>
                 <button
                   onClick={() => setShowSetupModal(true)}
-                  className="mt-5 rounded-2xl bg-white px-8 py-3 text-sm font-bold text-[#b10000] shadow-xl transition hover:scale-[1.02]"
+                  className="bg-[#b10000] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#950000]"
                 >
-                  Setup Your Restaurant →
+                  Set Up Your Restaurant →
                 </button>
-                <p className="mt-2 text-[11px] text-red-200">
-                  Takes less than 5 minutes
-                </p>
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-3">
+            <div className="grid grid-cols-1 divide-x divide-y divide-gray-200 border-t border-gray-200 sm:grid-cols-3 sm:divide-y-0">
               {[
                 {
-                  icon: "🏪",
                   title: "Multi Branch",
                   desc: "Manage multiple restaurant locations and seating from one dashboard.",
                 },
                 {
-                  icon: "🧾",
                   title: "Smart Billing",
                   desc: "Fast billing with QR ordering, KOT, GST and payment integrations.",
                 },
                 {
-                  icon: "📊",
                   title: "AI Insights",
                   desc: "Revenue forecasting, profitability analysis and business intelligence.",
                 },
               ].map((f) => (
-                <div
-                  key={f.title}
-                  className="rounded-2xl border border-gray-100 bg-gradient-to-br from-white to-red-50/40 p-5 transition hover:-translate-y-1 hover:shadow-md"
-                >
-                  <div className="mb-3 text-2xl">{f.icon}</div>
-                  <h3 className="text-[15px] font-bold text-gray-900">
+                <div key={f.title} className="px-3 py-2">
+                  <p className="text-[12px] font-bold text-gray-900">
                     {f.title}
-                  </h3>
-                  <p className="mt-1.5 text-[12px] leading-5 text-gray-500">
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-tight text-gray-500">
                     {f.desc}
                   </p>
                 </div>
               ))}
             </div>
           </div>
-        </div>
+        </main>
       </>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-100">
-      <div className="mx-auto flex flex-col gap-3">
-        {/* The quest-log card: what to set up next. Renders nothing once the
-            guide is hidden, or when the shell has not mounted the provider. */}
-        <GettingStartedCard />
-
-        {/* Header — filter lives in topbar now */}
-        <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-red-100/40 blur-3xl" />
-          <div className="relative z-10 flex items-center gap-3">
-            <div className={`${logoMarkClasses("onLight", "md")} shadow-sm`}>
-              D
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-black tracking-tight text-gray-900">
-                  Restaurant Dashboard
-                </h1>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-600">
-                  Live
-                </span>
-              </div>
-              <p className="mt-0.5 text-[12px] text-gray-500">
+    <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        {/* Header — filter lives in topbar now.
+            The blurred red blob behind it and the green "Live" chip beside the
+            title are both gone: the chip was a constant, wired to no socket,
+            poll or timestamp, so it read "Live" over a cache just as firmly as
+            over a fresh fetch. The date range underneath is the honest version
+            of what it claimed. */}
+        <div className="border border-gray-200 bg-white px-3 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className={logoMarkClasses("onLight", "sm")}>D</div>
+            <div className="min-w-0">
+              <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
+                Restaurant Dashboard
+              </h1>
+              <p className="text-[11px] leading-tight tabular-nums text-gray-500">
                 {from} → {to}
               </p>
             </div>
           </div>
         </div>
 
-        {reorderAlerts?.alertCount > 0 && (
-          <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100">
-                <svg
-                  className="h-4 w-4 text-amber-600"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
-                  />
-                </svg>
-              </div>
+        {reorderAlerts?.alertCount > 0 && !stockAlertDismissed && (
+          <div className="flex flex-col gap-2 border border-amber-200 bg-amber-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 shrink-0 bg-amber-500" aria-hidden="true" />
               <div>
-                <p className="text-[13px] font-bold text-amber-900">
+                <p className="text-[12px] font-bold tabular-nums text-amber-900">
+                  {/* "reorder chapter" — the onboarding guide's word for a step,
+                      pulled in here by a find/replace. The field is reorderLevel. */}
                   {reorderAlerts.alertCount} ingredient
-                  {reorderAlerts.alertCount > 1 ? "s" : ""} at or below reorder
-                  level
+                  {reorderAlerts.alertCount > 1 ? "s" : ""} at or below reorder level
                 </p>
-                <p className="mt-0.5 text-[11px] text-amber-700">
+                <p className="text-[11px] text-amber-700">
                   {reorderAlerts.alerts
                     .slice(0, 3)
                     .map((a: any) => a.name)
@@ -342,56 +515,58 @@ export default function Dashboard() {
                 </p>
               </div>
             </div>
-            <button
-              onClick={() => navigate("/dashboard/menu-management")}
-              className="shrink-0 rounded-xl bg-amber-500 px-3.5 py-2 text-[11px] font-bold text-white transition hover:bg-amber-600"
-            >
-              Review Stock →
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                onClick={() => navigate("/dashboard/menu-management")}
+                className="bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-600"
+              >
+                Review Stock →
+              </button>
+              <button
+                type="button"
+                onClick={dismissStockAlert}
+                aria-label="Dismiss low stock alert"
+                title="Dismiss — returns if another ingredient drops low"
+                className="flex h-6 w-6 items-center justify-center text-amber-700 transition hover:bg-amber-100"
+              >
+                <XMarkIcon className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
-        <StatsStrip
-          analytics={analytics}
-          revenue={dashboardRevenue}
-          ebitda={dashboardEbitda}
-          ebitdaPct={financeSummary?.current?.ebitdaPercentage ?? null}
-          ratios={ratioReport?.kpis}
-          onDrillDown={() => navigate("/dashboard/financial-statements")}
-        />
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+          <StatsStrip
+            analytics={analytics}
+            revenue={dashboardRevenue}
+            ebitda={dashboardEbitda}
+            ebitdaPct={financeSummary?.current?.ebitdaPercentage ?? null}
+            ratios={ratioReport?.kpis}
+            onDrillDown={() => navigate("/dashboard/financial-statements")}
+          />
 
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-          <div className={`xl:col-span-7 ${CHART_CARD}`}>
-            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-              <div>
-                <h3 className="text-[15px] font-bold text-gray-900">
-                  Revenue Trend
-                </h3>
-                <p className="mt-0.5 text-[11px] text-gray-500">
+          <div className="grid grid-cols-1 gap-2 xl:grid-cols-12">
+            <Panel
+              className="xl:col-span-7"
+              title="Revenue Trend"
+              icon={CurrencyRupeeIcon}
+              trailing={
+                <Meta>
                   {isSingleDay
                     ? "Hourly revenue breakdown"
                     : "Daily revenue overview"}
-                </p>
-              </div>
-              <span className="rounded-full bg-red-50 px-2.5 py-1 text-[10px] font-semibold text-[#b10000]">
-                {isSingleDay ? "Hourly" : "Live"}
-              </span>
-            </div>
-            <div className="p-3">
+                </Meta>
+              }
+              bodyClass="p-2"
+            >
               {!hasRevenueData ? (
-                <div className="flex h-[200px] items-center justify-center text-center">
-                  <div>
-                    <p className="text-[13px] font-semibold text-gray-600">
-                      No revenue data yet
-                    </p>
-                    <p className="mt-1 text-[11px] text-gray-400">
-                      Revenue will appear once orders are placed
-                    </p>
-                  </div>
-                </div>
+                <EmptyState title="No revenue data yet" />
               ) : isSingleDay ? (
                 <ResponsiveContainer width="100%" height={200}>
-                  <BarChart data={hourlyChartData}>
+                  <BarChart
+                    data={hourlyChartData}
+                    margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                  >
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
@@ -399,28 +574,29 @@ export default function Dashboard() {
                     />
                     <XAxis
                       dataKey="label"
-                      tick={{ ...TICK, fontSize: 9 }}
+                      tick={TICK}
                       axisLine={false}
                       tickLine={false}
                       interval={2}
                     />
-                    <YAxis tick={TICK} axisLine={false} tickLine={false} />
+                    <YAxis
+                      tick={TICK}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={rupeeTick}
+                    />
                     <Tooltip
-                      formatter={(v: any) =>
-                        `₹${Number(v).toLocaleString("en-IN")}`
-                      }
+                      formatter={tooltipFormatter((v) => rupees(v))}
                     />
-                    <Bar
-                      dataKey="revenue"
-                      name="Revenue"
-                      fill="#ef4444"
-                      radius={[3, 3, 0, 0]}
-                    />
+                    <Bar dataKey="revenue" name="Revenue" fill="#ef4444" />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
                 <ResponsiveContainer width="100%" height={200}>
-                  <AreaChart data={chartData}>
+                  <AreaChart
+                    data={chartData}
+                    margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                  >
                     <defs>
                       <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">
                         <stop
@@ -451,11 +627,22 @@ export default function Dashboard() {
                         return `${dd}/${mm}`;
                       }}
                     />
-                    <YAxis tick={TICK} axisLine={false} tickLine={false} />
-                    <Tooltip />
+                    <YAxis
+                      tick={TICK}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={rupeeTick}
+                    />
+                    {/* Same figure as the hourly chart above, so it is grouped
+                        the same way — the bare <Tooltip /> here printed a raw
+                        `5000` where the other printed `₹5,000`. */}
+                    <Tooltip
+                      formatter={tooltipFormatter((v) => rupees(v))}
+                    />
                     <Area
                       type="monotone"
                       dataKey="revenue"
+                      name="Revenue"
                       stroke="#b10000"
                       strokeWidth={2}
                       fill="url(#rg)"
@@ -463,24 +650,25 @@ export default function Dashboard() {
                   </AreaChart>
                 </ResponsiveContainer>
               )}
-            </div>
-          </div>
+            </Panel>
 
-          <div className={`xl:col-span-3 ${CHART_CARD}`}>
-            <div className="border-b border-gray-100 px-4 py-3">
-              <h3 className="text-[15px] font-bold text-gray-900">Orders</h3>
-              <p className="mt-0.5 text-[11px] text-gray-500">
-                {isSingleDay ? "Orders by hour" : "Daily order count"}
-              </p>
-            </div>
-            <div className="p-3">
+            <Panel
+              className="xl:col-span-3"
+              title="Orders"
+              icon={ShoppingBagIcon}
+              trailing={
+                <Meta>{isSingleDay ? "Orders by hour" : "Daily order count"}</Meta>
+              }
+              bodyClass="p-2"
+            >
               {!hasOrderData ? (
-                <div className="flex h-[200px] items-center justify-center text-[12px] text-gray-400">
-                  No orders yet
-                </div>
+                <EmptyState title="No orders yet" />
               ) : (
                 <ResponsiveContainer width="100%" height={200}>
-                  <BarChart data={activeChartData}>
+                  <BarChart
+                    data={activeChartData}
+                    margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                  >
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
@@ -488,7 +676,7 @@ export default function Dashboard() {
                     />
                     <XAxis
                       dataKey={isSingleDay ? "label" : "date"}
-                      tick={{ ...TICK, fontSize: 9 }}
+                      tick={TICK}
                       axisLine={false}
                       tickLine={false}
                       interval={
@@ -505,41 +693,29 @@ export default function Dashboard() {
                             }
                       }
                     />
-                    <YAxis
-                      tick={{ ...TICK, fontSize: 9 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
+                    <YAxis tick={TICK} axisLine={false} tickLine={false} />
                     <Tooltip />
-                    <Bar
-                      dataKey="orders"
-                      radius={[4, 4, 0, 0]}
-                      fill="#b10000"
-                    />
+                    <Bar dataKey="orders" name="Orders" fill="#b10000" />
                   </BarChart>
                 </ResponsiveContainer>
               )}
-            </div>
-          </div>
+            </Panel>
 
-          <div className={`xl:col-span-2 ${CHART_CARD}`}>
-            <div className="border-b border-gray-100 px-4 py-3">
-              <h3 className="text-[15px] font-bold text-gray-900">
-                Order Split
-              </h3>
-              <p className="mt-0.5 text-[11px] text-gray-500">
-                Dine-in vs online
-              </p>
-            </div>
-            <div className="p-3">
+            <Panel
+              className="xl:col-span-2"
+              title="Order Split"
+              icon={ChartPieIcon}
+              trailing={<Meta>Revenue share</Meta>}
+              bodyClass="p-2"
+            >
               {onlinePercent === 0 && dineInPercent === 0 ? (
-                <div className="flex h-[200px] items-center justify-center text-[12px] text-gray-400">
-                  No data
-                </div>
+                <EmptyState title="No data" />
               ) : (
-                <ResponsiveContainer width="100%" height={200}>
+                <ResponsiveContainer width="100%" height={180}>
                   <PieChart>
-                    <Tooltip />
+                    {/* The slices are already percentages, so the tooltip says
+                        so rather than printing a bare `62`. */}
+                    <Tooltip formatter={tooltipFormatter((v) => `${v}%`)} />
                     <Pie
                       data={[
                         { name: "Online", value: onlinePercent },
@@ -547,8 +723,8 @@ export default function Dashboard() {
                       ]}
                       cx="50%"
                       cy="45%"
-                      innerRadius={34}
-                      outerRadius={56}
+                      innerRadius={30}
+                      outerRadius={52}
                       paddingAngle={3}
                       dataKey="value"
                     >
@@ -559,334 +735,173 @@ export default function Dashboard() {
                       verticalAlign="bottom"
                       height={20}
                       iconType="circle"
-                      wrapperStyle={{ fontSize: "11px" }}
+                      wrapperStyle={{ fontSize: "10px" }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
               )}
-            </div>
+            </Panel>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-          <div className={`xl:col-span-4 ${CHART_CARD} p-3`}>
-            <div className="mb-3 flex items-start justify-between">
-              <div>
-                <div className="inline-flex rounded-full bg-gray-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-gray-600">
-                  Live Orders
-                </div>
-                <h3 className="mt-1.5 text-[15px] font-bold text-gray-900">
-                  Online Orders
-                </h3>
-                <p className="mt-0.5 text-[11px] text-gray-500">
-                  Incoming delivery orders
-                </p>
-              </div>
-              <div className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1">
-                <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                <span className="text-[9px] font-bold text-emerald-700">
-                  LIVE
-                </span>
-              </div>
-            </div>
-            <div className="space-y-2">
-              {analytics?.recentOrders
-                ?.filter((o: any) => o.orderType === "ONLINE")
-                .slice(0, 4)
-                .map((order: any) => (
-                  <div
-                    key={order.id}
-                    className="rounded-xl border border-gray-100 bg-gray-50/60 p-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
+          <div className="grid grid-cols-1 gap-2 xl:grid-cols-12">
+            <Panel
+              className="xl:col-span-4"
+              title="Online Orders"
+              icon={GlobeAltIcon}
+              trailing={<Meta>Incoming delivery orders</Meta>}
+            >
+              {onlineOrders.length === 0 ? (
+                <EmptyState title="No live orders" />
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {onlineOrders.map((order: any) => (
+                    <div
+                      key={order.id}
+                      className="flex items-center gap-2 px-3 py-1.5"
+                    >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12px] font-semibold text-gray-900">
+                        <p className="truncate text-[12px] font-semibold tabular-nums text-gray-900">
                           {order.billNo}
                         </p>
-                        <p className="text-[10px] text-gray-400">
+                        <p className="truncate text-[10px] text-gray-400">
                           {order.customer?.name || "Guest"}
                         </p>
                       </div>
-                      <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[9px] font-semibold text-violet-600">
-                        Online
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between">
-                      <p className="text-[17px] font-black text-gray-900">
-                        ₹{order.total}
+                      {/* Grouped like every other money figure on the page —
+                          this one printed a raw `₹9000` beside a Recent Orders
+                          table showing `₹9,000` for the same field. */}
+                      <p className="shrink-0 text-[12px] font-semibold tabular-nums text-gray-900">
+                        {rupees(order.total)}
                       </p>
-                      <button className="rounded-lg bg-[#b10000] px-2.5 py-1 text-[10px] font-bold text-white transition hover:bg-[#b10000]">
+                      <button
+                        type="button"
+                        className="shrink-0 bg-[#b10000] px-2 py-0.5 text-[10px] font-bold text-white transition hover:bg-[#950000]"
+                      >
                         Accept
                       </button>
                     </div>
-                  </div>
-                )) || (
-                <div className="flex h-[120px] items-center justify-center text-[12px] text-gray-400">
-                  No live orders
+                  ))}
                 </div>
               )}
-            </div>
-          </div>
+            </Panel>
 
-          <div className={`xl:col-span-3 ${CHART_CARD} p-3`}>
-            <div className="mb-3">
-              <div className="inline-flex rounded-full bg-gray-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-gray-600">
-                Trending
-              </div>
-              <h3 className="mt-1.5 text-[15px] font-bold text-gray-900">
-                Top Selling Items
-              </h3>
-              <p className="mt-0.5 text-[11px] text-gray-500">
-                Best performing menu items
-              </p>
-            </div>
-            <div className="space-y-2">
-              {(() => {
-                const items = analytics?.topItems || [];
-                const max = Math.max(...items.map((i: any) => i.quantity), 1);
-                return items.length > 0 ? (
-                  items.slice(0, 5).map((item: any) => (
-                    <div
-                      key={item.name}
-                      className="rounded-xl border border-gray-100 bg-gray-50/60 p-2.5 transition hover:bg-gray-50"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="min-w-0 truncate text-[12px] font-semibold text-gray-900">
-                          {item.name}
-                        </p>
-                        <div className="flex h-7 min-w-[32px] shrink-0 items-center justify-center rounded-lg bg-[#b10000] px-2 text-[11px] font-bold text-white">
-                          {item.quantity}
-                        </div>
-                      </div>
-                      <div className="mt-2 flex items-center gap-2">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200">
-                          <div
-                            className="h-full rounded-full bg-[#b10000] transition-all"
-                            style={{
-                              width: `${Math.round((item.quantity / max) * 100)}%`,
-                            }}
-                          />
-                        </div>
-                        <p className="min-w-[28px] text-right text-[9px] font-semibold text-gray-400">
-                          {Math.round((item.quantity / max) * 100)}%
-                        </p>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="flex h-[120px] items-center justify-center text-[12px] text-gray-400">
-                    No item data yet
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-
-          <div className={`xl:col-span-3 ${CHART_CARD} p-3`}>
-            <div className="mb-3">
-              <div className="inline-flex rounded-full bg-[#b10000]/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-[#b10000]">
-                Categories
-              </div>
-              <h3 className="mt-1.5 text-[15px] font-bold text-gray-900">
-                Top Selling Categories
-              </h3>
-              <p className="mt-0.5 text-[11px] text-gray-500">
-                Best performing menu categories
-              </p>
-            </div>
-            <div className="space-y-2">
-              {(() => {
-                const cats = analytics?.topCategories || [];
-                const max = Math.max(...cats.map((c: any) => c.quantity), 1);
-                return cats.length > 0 ? (
-                  cats.slice(0, 5).map((cat: any, i: number) => {
-                    const colors = [
-                      "bg-[#b10000]",
-                      "bg-orange-500",
-                      "bg-amber-500",
-                      "bg-emerald-500",
-                      "bg-blue-500",
-                    ];
-                    return (
-                      <div
-                        key={cat.name}
-                        className="rounded-xl border border-gray-100 bg-gray-50/60 p-2.5 transition hover:bg-gray-50"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="min-w-0 truncate text-[12px] font-semibold text-gray-900">
-                            {cat.name}
-                          </p>
-                          <div
-                            className={`flex h-7 min-w-[32px] shrink-0 items-center justify-center rounded-lg px-2 text-[11px] font-bold text-white ${colors[i] || "bg-gray-400"}`}
-                          >
-                            {cat.quantity}
-                          </div>
-                        </div>
-                        <div className="mt-2 flex items-center gap-2">
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200">
-                            <div
-                              className={`h-full rounded-full transition-all ${colors[i] || "bg-gray-400"}`}
-                              style={{
-                                width: `${Math.round((cat.quantity / max) * 100)}%`,
-                              }}
-                            />
-                          </div>
-                          <p className="min-w-[28px] text-right text-[9px] font-semibold text-gray-400">
-                            {Math.round((cat.quantity / max) * 100)}%
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="flex h-[120px] items-center justify-center text-[12px] text-gray-400">
-                    No category data yet
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-          <div className={`xl:col-span-2 ${CHART_CARD} p-3`}>
-            <div className="mb-3">
-              <div className="inline-flex rounded-full bg-gray-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-gray-600">
-                Analytics
-              </div>
-              <h3 className="mt-1.5 text-[15px] font-bold text-gray-900">
-                Payment Split
-              </h3>
-              <p className="mt-0.5 text-[11px] text-gray-500">
-                Revenue by payment method
-              </p>
-            </div>
-            <div className="space-y-2">
-              {Object.entries(analytics?.paymentSplit || {}).length > 0 ? (
-                Object.entries(analytics.paymentSplit).map(
-                  ([key, value]: any) => {
-                    const max = Math.max(
-                      ...Object.values(analytics.paymentSplit).map(Number),
-                      1,
-                    );
-                    return (
-                      <div
-                        key={key}
-                        className="rounded-xl border border-gray-100 bg-gray-50/60 p-2.5"
-                      >
-                        <div className="flex items-center justify-between">
-                          <p className="text-[12px] font-semibold text-gray-900">
-                            {key}
-                          </p>
-                          <p className="text-[12px] font-bold text-gray-700">
-                            ₹{Number(value).toLocaleString("en-IN")}
-                          </p>
-                        </div>
-                        <div className="mt-2 h-1 overflow-hidden rounded-full bg-gray-200">
-                          <div
-                            className="h-full rounded-full bg-blue-500 transition-all"
-                            style={{
-                              width: `${Math.min((Number(value) / max) * 100, 100)}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  },
-                )
+            <Panel
+              className="xl:col-span-3"
+              title="Top Selling Items"
+              icon={FireIcon}
+              trailing={<Meta>By quantity sold</Meta>}
+            >
+              {topItems.length === 0 ? (
+                <EmptyState title="No item data yet" />
               ) : (
-                <div className="flex h-[120px] items-center justify-center text-[12px] text-gray-400">
-                  No payment data
+                <div className="divide-y divide-gray-100">
+                  {topItems.map((item: any) => (
+                    <RankRow
+                      key={item.name}
+                      name={item.name}
+                      value={item.quantity}
+                      share={Math.round((item.quantity / topItemsMax) * 100)}
+                      tone="red"
+                    />
+                  ))}
                 </div>
               )}
-            </div>
-          </div>
-        </div>
+            </Panel>
 
-        <div className={CHART_CARD}>
-          <CommonTable
+            <Panel
+              className="xl:col-span-3"
+              title="Top Selling Categories"
+              icon={Squares2X2Icon}
+              trailing={<Meta>By quantity sold</Meta>}
+            >
+              {topCategories.length === 0 ? (
+                <EmptyState title="No category data yet" />
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {/* One tone, not the five-colour ramp this list used to draw.
+                      The colour was indexed by rank, which the row order
+                      already says — so five colours encoded nothing and read
+                      as five different kinds of thing. */}
+                  {topCategories.map((cat: any) => (
+                    <RankRow
+                      key={cat.name}
+                      name={cat.name}
+                      value={cat.quantity}
+                      share={Math.round(
+                        (cat.quantity / topCategoriesMax) * 100,
+                      )}
+                      tone="amber"
+                    />
+                  ))}
+                </div>
+              )}
+            </Panel>
+
+            <Panel
+              className="xl:col-span-2"
+              title="Payment Split"
+              icon={CreditCardIcon}
+              trailing={<Meta>By method</Meta>}
+            >
+              {paymentSplit.length === 0 ? (
+                <EmptyState title="No payment data" />
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {paymentSplit.map(([key, value]) => (
+                    <div key={key} className="px-3 py-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="min-w-0 truncate text-[11px] font-semibold text-gray-700">
+                          {key}
+                        </p>
+                        <p className="shrink-0 text-[12px] font-semibold tabular-nums text-gray-900">
+                          {rupees(value)}
+                        </p>
+                      </div>
+                      <ScoreBar
+                        score={Math.min(
+                          (Number(value) / paymentMax) * 100,
+                          100,
+                        )}
+                        tone="blue"
+                        showValue={false}
+                        className="mt-1"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Panel>
+          </div>
+
+          <Panel
             title="Recent Orders"
-            subtitle="Latest customer billing activity"
-            data={(analytics?.recentOrders || []).slice(0, 8)}
-            page={1}
-            totalPages={1}
-            headerAction={
-              <button className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-100">
-                View All
-              </button>
+            icon={ReceiptPercentIcon}
+            trailing={
+              <div className="flex items-center gap-2">
+                <Meta>Latest customer billing activity</Meta>
+                <button
+                  type="button"
+                  className="shrink-0 border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-50"
+                >
+                  View All
+                </button>
+              </div>
             }
-            columns={[
-              {
-                header: "Bill No",
-                key: "billNo",
-                render: (r) => (
-                  <p className="text-[12px] font-bold text-gray-900">
-                    {r.billNo}
-                  </p>
-                ),
-              },
-              {
-                header: "Customer",
-                key: "customer",
-                render: (r) => (
-                  <div>
-                    <p className="text-[12px] font-semibold text-gray-900">
-                      {r.customer?.name || "—"}
-                    </p>
-                    <p className="text-[10px] text-gray-400">
-                      {r.customer?.phone || "—"}
-                    </p>
-                  </div>
-                ),
-              },
-              {
-                header: "Type",
-                key: "orderType",
-                render: (r) => (
-                  <span
-                    className={`rounded-full px-2 py-[3px] text-[10px] font-semibold ${r.orderType === "DINE_IN" ? "bg-gray-100 text-gray-700" : r.orderType === "TAKEAWAY" ? "bg-orange-50 text-orange-600" : "bg-violet-50 text-violet-600"}`}
-                  >
-                    {r.orderType}
-                  </span>
-                ),
-              },
-              {
-                header: "Payment",
-                key: "paymentMethod",
-                render: (r) => (
-                  <span className="rounded-full border border-gray-200 bg-white px-2 py-[3px] text-[10px] text-gray-600">
-                    {r.paymentMethod}
-                  </span>
-                ),
-              },
-              {
-                header: "Amount",
-                key: "total",
-                render: (r) => (
-                  <span className="text-[13px] font-black text-gray-900">
-                    ₹{Number(r.total || 0).toLocaleString("en-IN")}
-                  </span>
-                ),
-              },
-              {
-                header: "Status",
-                key: "status",
-                render: (r) => (
-                  <span
-                    className={`rounded-full px-2 py-[3px] text-[10px] font-semibold ${r.status === "PAID" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-700"}`}
-                  >
-                    {r.status}
-                  </span>
-                ),
-              },
-              {
-                header: "Date",
-                key: "createdAt",
-                render: (r) => (
-                  <p className="text-[11px] text-gray-400">
-                    {new Date(r.createdAt).toLocaleDateString()}
-                  </p>
-                ),
-              },
-            ]}
-          />
+          >
+            {/* Branched here rather than left to ResponsiveTable's own
+                `emptyMessage`, which draws a py-12 centred block — a third of a
+                screen of nothing to say there are no bills yet. */}
+            {recentOrders.length === 0 ? (
+              <EmptyState title="No orders yet" />
+            ) : (
+              <ResponsiveTable
+                columns={recentOrderColumns}
+                data={recentOrders}
+                rowKey={(r: any, i: number) => r.id ?? i}
+                minWidth="48rem"
+              />
+            )}
+          </Panel>
         </div>
       </div>
     </main>

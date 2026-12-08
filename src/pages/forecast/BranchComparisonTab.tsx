@@ -1,15 +1,19 @@
-import { useState } from "react";
 import { useAppSelector } from "@/store";
 import { useGetBranchRankingQuery } from "@/store/api/forecastApi";
-import { CONFIDENCE_STYLES, fmtCategoryValue, MODEL_OPTIONS, PERIOD_OPTIONS } from "./forecastCategories";
+import { fmtCategoryValue, fmtSignedPercentage, signedText } from "./forecastCategories";
+import { ConfidenceLabel } from "./forecastUi";
 import MobileTableCards from "@/components/common/MobileTableCards";
-import { TrophyIcon } from "@heroicons/react/24/outline";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
+import { BuildingStorefrontIcon, TrophyIcon } from "@heroicons/react/24/outline";
 
-export default function BranchComparisonTab() {
+export default function BranchComparisonTab({
+  period,
+  model,
+}: {
+  period: string;
+  model: string;
+}) {
   const { user } = useAppSelector((s) => s.auth);
-
-  const [period, setPeriod] = useState("NEXT_MONTH");
-  const [model, setModel] = useState("HISTORICAL_TREND");
 
   // Reports runs the same ranking query; the cache means only one of the two
   // tabs actually pays for it.
@@ -18,80 +22,65 @@ export default function BranchComparisonTab() {
     { skip: !user?.restaurantId },
   );
 
-  const rankBadge = (index: number) => {
-    if (index === 0) return "bg-amber-100 text-amber-700";
-    if (index === 1) return "bg-gray-200 text-gray-700";
-    if (index === 2) return "bg-orange-100 text-orange-700";
-    return "bg-gray-50 text-gray-500";
-  };
-
-  if (!loading && rows.length === 0) {
-    return (
-      <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-[12px] text-gray-400">
-        No branches to compare.
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="text-[16px] font-bold text-gray-900">Branch Forecast Comparison</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <select value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-            {PERIOD_OPTIONS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-          <select value={model} onChange={(e) => setModel(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-            {MODEL_OPTIONS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-          </select>
-        </div>
-      </div>
+    <Panel
+      title="Branch Forecast Comparison"
+      icon={BuildingStorefrontIcon}
+      trailing={!loading && rows.length > 0 ? <Tally>{rows.length}</Tally> : undefined}
+    >
+      {loading && <SkeletonRows count={4} />}
 
-      {loading ? (
-        <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">Generating branch forecasts…</div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
+      {!loading && rows.length === 0 && <EmptyState title="No branches to compare." />}
+
+      {!loading && rows.length > 0 && (
+        <div className="overflow-x-auto">
           <MobileTableCards>
-          <table className="w-full text-[12px] min-w-[36rem]">
-            <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-              <tr>
-                <th className="px-4 py-2 text-left">Rank</th>
-                <th className="px-4 py-2 text-left">Branch</th>
-                <th className="px-3 py-2 text-right">Expected Revenue</th>
-                <th className="px-3 py-2 text-right">Expected Profit</th>
-                <th className="px-3 py-2 text-right">Expected EBITDA</th>
-                <th className="px-3 py-2 text-right">Growth %</th>
-                <th className="px-3 py-2 text-center">Confidence</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, i) => {
-                const style = CONFIDENCE_STYLES[row.confidence] || CONFIDENCE_STYLES.low;
-                return (
-                  <tr key={row.branch.id} className="border-t border-gray-100">
-                    <td className="px-4 py-2.5">
-                      <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${rankBadge(i)}`}>
-                        {i === 0 ? <TrophyIcon className="h-3.5 w-3.5" /> : i + 1}
-                      </span>
+            <table className="w-full min-w-[32rem] text-[11px]">
+              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="px-3 py-1.5 text-left">#</th>
+                  <th className="px-3 py-1.5 text-left">Branch</th>
+                  <th className="px-3 py-1.5 text-right">Expected Revenue</th>
+                  <th className="px-3 py-1.5 text-right">Expected Profit</th>
+                  <th className="px-3 py-1.5 text-right">Expected EBITDA</th>
+                  <th className="px-3 py-1.5 text-right">Growth</th>
+                  <th className="px-3 py-1.5 text-left">Confidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => (
+                  <tr
+                    key={row.branch.id}
+                    className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                  >
+                    <td className="px-3 py-1.5 tabular-nums text-gray-400">
+                      {i === 0 ? <TrophyIcon className="h-3.5 w-3.5 text-amber-500" /> : i + 1}
                     </td>
-                    <td className="px-4 py-2.5 font-semibold text-gray-900">{row.branch.name}</td>
-                    <td className="px-3 py-2.5 text-right text-gray-600">{fmtCategoryValue(row.revenue, "currency")}</td>
-                    <td className="px-3 py-2.5 text-right text-gray-600">{fmtCategoryValue(row.netProfit, "currency")}</td>
-                    <td className="px-3 py-2.5 text-right text-gray-600">{fmtCategoryValue(row.ebitda, "currency")}</td>
-                    <td className={`px-3 py-2.5 text-right font-semibold ${(row.growthPercentage ?? 0) >= 0 ? "text-emerald-700" : "text-red-600"}`}>
-                      {row.growthPercentage != null ? `${row.growthPercentage > 0 ? "+" : ""}${row.growthPercentage.toFixed(1)}%` : "—"}
+                    <td className="px-3 py-1.5 font-semibold text-gray-900">{row.branch.name}</td>
+                    <td className="px-3 py-1.5 text-right font-bold tabular-nums text-gray-900">
+                      {fmtCategoryValue(row.revenue, "currency")}
                     </td>
-                    <td className="px-3 py-2.5 text-center">
-                      <span className={`rounded-full border ${style.border} ${style.bg} px-2 py-0.5 text-[10px] font-semibold capitalize ${style.text}`}>{row.confidence}</span>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                      {fmtCategoryValue(row.netProfit, "currency")}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-gray-600">
+                      {fmtCategoryValue(row.ebitda, "currency")}
+                    </td>
+                    <td
+                      className={`px-3 py-1.5 text-right font-semibold tabular-nums ${signedText(row.growthPercentage)}`}
+                    >
+                      {fmtSignedPercentage(row.growthPercentage)}
+                    </td>
+                    <td className="px-3 py-1.5">
+                      <ConfidenceLabel confidence={row.confidence} />
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
           </MobileTableCards>
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

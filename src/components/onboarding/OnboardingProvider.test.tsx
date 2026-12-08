@@ -9,10 +9,11 @@ import {
   requestUrl,
 } from "@/test/test-utils";
 import { OnboardingProvider } from "./OnboardingProvider";
-import { QuestLauncher } from "./QuestLauncher";
-import { QuestDrawer } from "./QuestDrawer";
+import { tasksForRole } from "./tasks";
+import { GuideLauncher } from "./GuideLauncher";
+import { GuideDrawer } from "./GuideDrawer";
 import { WelcomeTour } from "./WelcomeTour";
-import { QuestCoachmark } from "./QuestCoachmark";
+import { TaskTracker } from "./TaskTracker";
 import { GettingStartedCard } from "./GettingStartedCard";
 import {
   DEFAULT_ONBOARDING_STATE,
@@ -22,7 +23,7 @@ import {
 } from "./onboardingStorage";
 
 /**
- * A set-up account with Level 1 finished and nothing beyond it: one branch,
+ * A set-up account with Chapter 1 finished and nothing beyond it: one branch,
  * tables, billing, five dishes and a cashier. Each URL answers with the
  * envelope the real endpoint uses.
  */
@@ -70,10 +71,10 @@ const seed = (partial: Partial<OnboardingState>) =>
 function Shell() {
   return (
     <OnboardingProvider>
-      <QuestLauncher />
-      <QuestCoachmark />
+      <GuideLauncher />
+      <TaskTracker />
       <GettingStartedCard />
-      <QuestDrawer />
+      <GuideDrawer />
       <WelcomeTour />
     </OnboardingProvider>
   );
@@ -91,9 +92,9 @@ const renderShell = (route = "/dashboard", role = "OWNER") =>
     } as any),
   });
 
-// The launcher's label carries the count ("Open quest log, 5 of 21 quests
+// The launcher's label carries the count ("Open the guide, 5 of 21 tasks
 // complete"); the anchored comma keeps it apart from the card's plain button.
-const launcher = () => screen.findByRole("button", { name: /^open quest log,/i });
+const launcher = () => screen.findByRole("button", { name: /^open the guide,/i });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -107,7 +108,7 @@ describe("OnboardingProvider", () => {
 
     expect(await screen.findByText("Welcome to DineInk, Test")).toBeInTheDocument();
     // The first slide credits the setup the person has just finished.
-    expect(screen.getByText(/Quest 1 complete/)).toBeInTheDocument();
+    expect(screen.getByText(/Task 1 complete/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /skip tour/i }));
     await waitFor(() => expect(readOnboardingState(mockUser.id).welcomed).toBe(true));
@@ -119,7 +120,7 @@ describe("OnboardingProvider", () => {
     expect(screen.queryByText("Welcome to DineInk, Test")).not.toBeInTheDocument();
   });
 
-  it("walks the tour and hands over to the next quest", async () => {
+  it("walks the tour and hands over to the next task", async () => {
     stubApi();
     const user = userEvent.setup();
     renderShell();
@@ -129,47 +130,50 @@ describe("OnboardingProvider", () => {
     await user.click(screen.getByRole("button", { name: /^next$/i }));
     expect(screen.getByText("Finding your way around")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^next$/i }));
-    expect(screen.getByText("Your quest log")).toBeInTheDocument();
+    expect(screen.getByText("How the guide works")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^next$/i }));
     expect(screen.getByText("Ready when you are")).toBeInTheDocument();
-    // Level 1 is done, so the tour offers the first Level 2 quest.
+    // Chapter 1 is done, so the tour offers the first Chapter 2 task.
     expect(await within(dialog).findByText("Stock your ingredients")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /start the next quest/i }));
-    // The coachmark for that quest is now pinned above the page.
+    await user.click(screen.getByRole("button", { name: /start the next task/i }));
+    // The coachmark for that task is now pinned above the page.
     expect(
-      await screen.findByRole("region", { name: "Quest: Stock your ingredients" }),
+      await screen.findByRole("region", { name: "Task: Stock your ingredients" }),
     ).toBeInTheDocument();
   });
 
-  it("derives progress from live data and lists it in the quest log", async () => {
+  it("derives progress from live data and lists it in the guide", async () => {
     stubApi();
     seed({ welcomed: true });
     const user = userEvent.setup();
     renderShell();
 
-    // Five Level 1 quests done out of the owner's twenty-one.
-    const button = await screen.findByRole("button", { name: "Open quest log, 5 of 21 quests complete" });
+    // Five Chapter 1 tasks done out of everything an owner can see.
+    const total = tasksForRole("OWNER").length;
+    const button = await screen.findByRole("button", {
+      name: `Open the guide, 5 of ${total} tasks complete`,
+    });
     await user.click(button);
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Getting started")).toBeInTheDocument();
-    expect(within(dialog).getByText(/^Rank:/).textContent).toContain("Apprentice");
-    // Level 2 is the current level, so it is expanded and its quests are listed.
-    expect(within(dialog).getByText("Level 2: Know your costs")).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Badge:/).textContent).toContain("Apprentice");
+    // Chapter 2 is the current chapter, so it is expanded and its tasks are listed.
+    expect(within(dialog).getByText("Chapter 2: Know your costs")).toBeInTheDocument();
     expect(within(dialog).getByText("Stock your ingredients")).toBeInTheDocument();
-    // Level 3 is folded until it is current.
-    expect(within(dialog).getByText(/Finish Level 2 to unlock/)).toBeInTheDocument();
+    // Chapter 3 is folded until it is current.
+    expect(within(dialog).getByText(/Finish Chapter 2 to unlock/)).toBeInTheDocument();
     expect(within(dialog).queryByText("Add a bank account")).not.toBeInTheDocument();
   });
 
-  it("puts the next three quests on the dashboard card", async () => {
+  it("puts the next three tasks on the dashboard card", async () => {
     stubApi();
     seed({ welcomed: true });
     renderShell();
 
     const card = await screen.findByRole("region", { name: "Getting started" });
-    expect(within(card).getByText("Level 2: Know your costs")).toBeInTheDocument();
+    expect(within(card).getByText("Chapter 2: Know your costs")).toBeInTheDocument();
     expect(within(card).getByText("Stock your ingredients")).toBeInTheDocument();
     expect(within(card).getByText("Map recipes to dishes")).toBeInTheDocument();
     expect(within(card).getByText("Add your vendors")).toBeInTheDocument();
@@ -182,7 +186,7 @@ describe("OnboardingProvider", () => {
 
     // Give the queries a chance to fire if they were going to.
     await waitFor(() => expect(calls.length).toBeGreaterThan(0)).catch(() => {});
-    expect(screen.queryByRole("button", { name: /^open quest log,/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^open the guide,/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Welcome to DineInk, Test")).not.toBeInTheDocument();
     expect(calls.some((u) => u.includes("/banking/"))).toBe(false);
   });
@@ -193,7 +197,7 @@ describe("OnboardingProvider", () => {
     renderShell();
 
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole("button", { name: /^open quest log,/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^open the guide,/i })).not.toBeInTheDocument();
     expect(calls.some((u) => u.includes("/restaurant/branch/"))).toBe(false);
   });
 
@@ -203,10 +207,10 @@ describe("OnboardingProvider", () => {
 
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText("Welcome to DineInk, Test")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^open quest log,/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^open the guide,/i })).not.toBeInTheDocument();
   });
 
-  it("ticks a visit quest off on arriving at its page", async () => {
+  it("ticks a visit task off on arriving at its page", async () => {
     stubApi();
     seed({ welcomed: true });
     renderShell("/dashboard/bills");
@@ -214,13 +218,13 @@ describe("OnboardingProvider", () => {
     await waitFor(() => expect(readOnboardingState(mockUser.id).visited).toContain("visit-bills"));
   });
 
-  it("tracks the active quest one step at a time above the page", async () => {
+  it("tracks the active task one step at a time above the page", async () => {
     stubApi();
     seed({ welcomed: true });
     const user = userEvent.setup();
-    renderShell("/dashboard/menu-management?tab=ingredients&quest=add-ingredients");
+    renderShell("/dashboard/menu-management?tab=ingredients&task=add-ingredients");
 
-    const region = await screen.findByRole("region", { name: "Quest: Stock your ingredients" });
+    const region = await screen.findByRole("region", { name: "Task: Stock your ingredients" });
     expect(within(region).getByText(/Open Operations and switch to the Ingredients tab/)).toBeInTheDocument();
     expect(within(region).queryByText(/Press Add Ingredient/)).not.toBeInTheDocument();
 
@@ -233,27 +237,27 @@ describe("OnboardingProvider", () => {
     expect(within(region).getByText(/Link a vendor if you already know/)).toBeInTheDocument();
   });
 
-  it("shows how far a counted quest has got instead of just 'not done'", async () => {
-    // Two dishes saved so far; the quest wants five. The count comes from the
+  it("shows how far a counted task has got instead of just 'not done'", async () => {
+    // Two dishes saved so far; the task wants five. The count comes from the
     // menu-management payload, which a dish save invalidates.
     stubApi({ "/menu-management": { ingredients: [], menuItems: [{ id: 1 }, { id: 2 }] } });
     seed({ welcomed: true });
-    renderShell("/dashboard/menu-management?tab=menu&quest=add-menu");
+    renderShell("/dashboard/menu-management?tab=menu&task=add-menu");
 
-    const region = await screen.findByRole("region", { name: "Quest: Build out your menu" });
+    const region = await screen.findByRole("region", { name: "Task: Build out your menu" });
     expect(await within(region).findByLabelText("2 of 5 dishes")).toBeInTheDocument();
-    expect(within(region).queryByText("Quest complete")).not.toBeInTheDocument();
+    expect(within(region).queryByText("Task complete")).not.toBeInTheDocument();
   });
 
-  it("flips the tracker to complete and offers the next quest", async () => {
+  it("flips the tracker to complete and offers the next task", async () => {
     stubApi();
     seed({ welcomed: true });
-    renderShell("/dashboard/shops?quest=add-tables");
+    renderShell("/dashboard/shops?task=add-tables");
 
-    // Tables exist on this account, so the quest is already done here.
-    const region = await screen.findByRole("region", { name: "Quest: Add your tables" });
-    expect(await within(region).findByText("Quest complete")).toBeInTheDocument();
-    expect(within(region).getByRole("button", { name: /Next quest: Stock your ingredients/ })).toBeInTheDocument();
+    // Tables exist on this account, so the task is already done here.
+    const region = await screen.findByRole("region", { name: "Task: Add your tables" });
+    expect(await within(region).findByText("Task complete")).toBeInTheDocument();
+    expect(within(region).getByRole("button", { name: /Next task: Stock your ingredients/ })).toBeInTheDocument();
     expect(within(region).queryByRole("button", { name: /next step/i })).not.toBeInTheDocument();
   });
 
@@ -268,29 +272,63 @@ describe("OnboardingProvider", () => {
     expect(first.celebrated).toEqual(
       expect.arrayContaining(["setup-restaurant", "add-tables", "billing-settings", "add-menu", "add-staff"]),
     );
-    expect(first.celebratedLevels).toEqual([1]);
-    expect(screen.queryByText(/Quest complete/)).not.toBeInTheDocument();
+    expect(first.celebratedChapters).toEqual([1]);
+    expect(screen.queryByText(/Task complete/)).not.toBeInTheDocument();
     unmount();
 
     // Next visit: ingredients have appeared since. One toast, once.
     stubApi({ "/menu-management": { ingredients: [{ id: 1 }] } });
     renderShell();
     expect(
-      await screen.findByText("Quest complete: Stock your ingredients — +75 XP"),
+      await screen.findByText("Task complete: Stock your ingredients — +75 pts"),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(readOnboardingState(mockUser.id).celebrated).toContain("add-ingredients"),
     );
   });
 
-  it("collapses a burst of completions into one toast and announces the level", async () => {
+  it("collapses a burst of completions into one toast and announces the chapter", async () => {
     stubApi();
     // A record that was seeded when nothing was done yet.
     seed({ welcomed: true, seeded: true });
     renderShell();
 
-    expect(await screen.findByText("5 quests complete — +325 XP")).toBeInTheDocument();
-    expect(screen.getByText("Level 1 complete — new rank: Apprentice")).toBeInTheDocument();
+    expect(await screen.findByText("5 tasks complete — +325 pts")).toBeInTheDocument();
+    expect(screen.getByText("Chapter 1 complete — new badge: Apprentice")).toBeInTheDocument();
+  });
+
+  it("ticks a tab-specific visit task only when that tab is open", async () => {
+    stubApi();
+    seed({ welcomed: true });
+    const { unmount } = renderShell("/dashboard/forecasting?tab=Overview");
+    await launcher();
+    await waitFor(() => expect(readOnboardingState(mockUser.id).visited).toContain("visit-forecasting"));
+    expect(readOnboardingState(mockUser.id).visited).not.toContain("visit-forecast-peak");
+    unmount();
+
+    renderShell("/dashboard/forecasting?tab=Peak%20Hour");
+    await waitFor(() => expect(readOnboardingState(mockUser.id).visited).toContain("visit-forecast-peak"));
+  });
+
+  it("teaches a lesson and completes it on the right answer, hinting on a wrong one", async () => {
+    stubApi();
+    seed({ welcomed: true });
+    const user = userEvent.setup();
+    renderShell("/dashboard/insights?tab=Overview&task=learn-ebitda");
+
+    const region = await screen.findByRole("region", { name: "Task: EBITDA" });
+    // The lesson opens unfolded, teaching first, then the question.
+    expect(within(region).getByText(/before interest, tax, depreciation/)).toBeInTheDocument();
+    expect(within(region).getByText(/Which of these is NOT subtracted/)).toBeInTheDocument();
+
+    await user.click(within(region).getByRole("button", { name: /Food cost/ }));
+    expect(within(region).getByRole("status")).toHaveTextContent(/Not quite/);
+    expect(readOnboardingState(mockUser.id).learned).not.toContain("learn-ebitda");
+
+    await user.click(within(region).getByRole("button", { name: /Loan interest/ }));
+    expect(await within(region).findByText("Lesson complete")).toBeInTheDocument();
+    await waitFor(() => expect(readOnboardingState(mockUser.id).learned).toContain("learn-ebitda"));
+    expect(await screen.findByText("Task complete: EBITDA — +40 pts")).toBeInTheDocument();
   });
 
   it("can be hidden from the drawer and brought back", async () => {
@@ -302,6 +340,6 @@ describe("OnboardingProvider", () => {
     await user.click(await launcher());
     await user.click(await screen.findByRole("button", { name: /hide guide/i }));
     await waitFor(() => expect(readOnboardingState(mockUser.id).hidden).toBe(true));
-    expect(screen.queryByRole("button", { name: /^open quest log,/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^open the guide,/i })).not.toBeInTheDocument();
   });
 });

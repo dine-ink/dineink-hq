@@ -22,6 +22,9 @@ const CATEGORY_OPTIONS: { key: Customer["preferredOrderType"] | "all"; label: st
   { key: "DELIVERY", label: "Delivery" },
 ];
 
+const FILTER_SELECT =
+  "h-7 border border-gray-200 bg-white px-2 text-[12px] text-gray-700 outline-none focus:border-primary-400";
+
 const SEGMENT_OPTIONS: { key: CustomerSegment | "all"; label: string }[] = [
   { key: "all", label: "All Segments" },
   { key: "active", label: "Active" },
@@ -60,7 +63,11 @@ export default function BulkSendPanel({ templates }: { templates: WhatsAppTempla
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return customers.filter((c) => {
-      if (term && !c.name.toLowerCase().includes(term) && !c.phone.includes(term)) return false;
+      // Guarded: a customer row with a null name or phone used to throw here
+      // and take the whole panel down.
+      const name = String(c.name ?? "").toLowerCase();
+      const phone = String(c.phone ?? "");
+      if (term && !name.includes(term) && !phone.includes(term)) return false;
       if (categoryFilter !== "all" && c.preferredOrderType !== categoryFilter) return false;
       if (segmentFilter !== "all" && getCustomerSegment(c.lastVisit) !== segmentFilter) return false;
       return true;
@@ -69,6 +76,20 @@ export default function BulkSendPanel({ templates }: { templates: WhatsAppTempla
 
   const allFilteredSelected = filtered.length > 0 && filtered.every((c) => selectedIds.has(c.id));
   const someFilteredSelected = filtered.some((c) => selectedIds.has(c.id));
+
+  /**
+   * Recipients that are selected but filtered out of view.
+   *
+   * Selection is kept across filter changes, which is right — you build a list
+   * by picking from one segment and then another. What was wrong is that
+   * nothing said so: select fifty Active customers, switch the segment to
+   * Churned, and the visible list showed none of them ticked while the button
+   * still read "Send to 50 customers". The fifty were real and would have been
+   * messaged; they were just off screen. On a control that sends to people at
+   * once, a recipient count nobody can see is the one number that must not be
+   * implicit.
+   */
+  const hiddenSelectedCount = selectedIds.size - filtered.filter((c) => selectedIds.has(c.id)).length;
 
   const toggleOne = (id: number) => {
     setSelectedIds((prev) => {
@@ -130,33 +151,99 @@ export default function BulkSendPanel({ templates }: { templates: WhatsAppTempla
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:w-64">
-          <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+    /*
+      Full height, with the recipient list taking whatever is left.
+      This returned a content-height `space-y-2` stack, so a list of fifteen
+      hundred customers scrolled inside a 320px window while the bottom half of
+      the screen sat empty.
+    */
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {/* Filters sized to their content and kept on one row. The two selects
+          were full-width children of a `justify-between` row, so each stretched
+          to about 450px for a dropdown that needs 140, and they stacked. */}
+      <div className="flex flex-wrap items-center gap-2 border border-gray-200 bg-white px-3 py-1.5">
+        <div className="relative w-56">
+          <MagnifyingGlassIcon className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name or phone..."
-            className="h-9 w-full rounded-lg border border-gray-200 bg-white pl-9 pr-3 text-[12px] outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+            className="h-7 w-full border border-gray-200 bg-white pl-7 pr-2 text-[12px] outline-none focus:border-primary-400"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={categoryFilter ?? "all"} onChange={(e) => setCategoryFilter(e.target.value as any)} className="h-9 text-[12px]">
-            {CATEGORY_OPTIONS.map((o) => (
-              <option key={o.key ?? "all"} value={o.key ?? "all"}>{o.label}</option>
-            ))}
-          </Select>
-          <Select value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value as any)} className="h-9 text-[12px]">
-            {SEGMENT_OPTIONS.map((o) => (
-              <option key={o.key} value={o.key}>{o.label}</option>
-            ))}
-          </Select>
-        </div>
+        <select
+          value={categoryFilter ?? "all"}
+          onChange={(e) => setCategoryFilter(e.target.value as any)}
+          aria-label="Filter by order type"
+          className={FILTER_SELECT}
+        >
+          {CATEGORY_OPTIONS.map((o) => (
+            <option key={o.key ?? "all"} value={o.key ?? "all"}>{o.label}</option>
+          ))}
+        </select>
+        <select
+          value={segmentFilter}
+          onChange={(e) => setSegmentFilter(e.target.value as any)}
+          aria-label="Filter by customer segment"
+          className={FILTER_SELECT}
+        >
+          {SEGMENT_OPTIONS.map((o) => (
+            <option key={o.key} value={o.key}>{o.label}</option>
+          ))}
+        </select>
+        <span className="text-[11px] tabular-nums text-gray-500">
+          {filtered.length} of {customers.length}
+        </span>
+
+        {/* The template and the send sit with the filters rather than under the
+            list. Reading order now matches the order of the task — choose a
+            template, narrow the list, tick people, send — and the control that
+            actually messages anyone is no longer a full list's scroll away from
+            the count it acts on. */}
+        <label htmlFor="bulk-template" className="ml-auto text-[11px] font-semibold text-gray-600">
+          Template
+        </label>
+        <select
+          id="bulk-template"
+          value={templateId}
+          onChange={(e) => setTemplateId(Number(e.target.value))}
+          className={`${FILTER_SELECT} w-52`}
+        >
+          <option value="">Select a template…</option>
+          {templates.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+        <Button
+          size="sm"
+          leftIcon={<PaperAirplaneIcon className="h-3.5 w-3.5" />}
+          onClick={handleSend}
+          loading={sending}
+          disabled={!templateId || selectedIds.size === 0}
+        >
+          Send to {selectedIds.size} customer{selectedIds.size === 1 ? "" : "s"}
+        </Button>
       </div>
 
-      <div className="overflow-hidden rounded-card border border-surface-border bg-surface-card shadow-card">
-        <div className="flex items-center justify-between border-b border-surface-border bg-gray-50 px-3.5 py-2">
+      {/* Preview and outcome sit directly under the control that produced them. */}
+      {previewMessage && (
+        <div className="shrink-0 border border-gray-200 bg-white px-3 py-1.5 text-[12px] text-gray-600">
+          <span className="mr-2 text-[10px] font-bold uppercase tracking-wide text-gray-400">
+            Preview
+          </span>
+          {previewMessage}
+        </div>
+      )}
+      {error && <Alert variant="danger">{error}</Alert>}
+      {result && (
+        <Alert variant={result.failed > 0 ? "warning" : "success"}>
+          Sent {result.sent} of {result.total} message{result.total === 1 ? "" : "s"}
+          {result.failed > 0 ? ` — ${result.failed} failed.` : "."}
+        </Alert>
+      )}
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-gray-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-3 py-1.5">
           <label className="flex items-center gap-2 text-[11px] font-semibold text-gray-600">
             <input
               type="checkbox"
@@ -165,39 +252,90 @@ export default function BulkSendPanel({ templates }: { templates: WhatsAppTempla
               onChange={toggleSelectAll}
               className="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-400"
             />
-            Select All ({filtered.length})
+            Select all {filtered.length} shown
           </label>
-          <span className="text-[11px] font-semibold text-primary-700">{selectedIds.size} selected</span>
+          <span className="flex flex-wrap items-center gap-2">
+            {/* The rows carry the segment as a dot, so the key for it lives
+                here rather than being repeated fifteen hundred times. */}
+            <span className="flex items-center gap-2">
+              {(["active", "at_risk", "churned"] as CustomerSegment[]).map((seg) => (
+                <span key={seg} className="flex items-center gap-1 text-[10px] text-gray-500">
+                  <span className={`h-2 w-2 shrink-0 ${SEGMENT_STYLES[seg].dot}`} aria-hidden="true" />
+                  {SEGMENT_LABELS[seg]}
+                </span>
+              ))}
+            </span>
+            <span className="text-[11px] font-semibold tabular-nums text-primary-700">
+              {selectedIds.size} selected
+            </span>
+            {hiddenSelectedCount > 0 && (
+              <>
+                <span className="text-[11px] tabular-nums text-amber-700">
+                  {hiddenSelectedCount} hidden by filters
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set())}
+                  className="border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 transition hover:bg-gray-50"
+                >
+                  Clear all
+                </button>
+              </>
+            )}
+          </span>
         </div>
 
         {loading ? (
-          <div className="flex h-32 items-center justify-center text-[12px] text-gray-400">Loading customers…</div>
+          <p className="px-3 py-3 text-[11px] text-gray-400">Loading customers…</p>
         ) : filtered.length === 0 ? (
-          <div className="flex h-32 items-center justify-center text-[12px] text-gray-400">No customers match these filters.</div>
+          <p className="px-3 py-3 text-[11px] text-gray-400">No customers match these filters.</p>
         ) : (
-          <div className="max-h-72 divide-y divide-gray-50 overflow-y-auto">
+          /*
+            Columns, not one long list. Each row carries a name, a phone and a
+            segment — perhaps 300px of content — so a single column on a wide
+            screen put the segment a thousand pixels from the name it describes
+            and showed seven people at a time out of fifteen hundred.
+          */
+          <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 gap-x-px overflow-y-auto bg-gray-100 md:grid-cols-2 2xl:grid-cols-3">
             {filtered.map((c) => {
               const segment = getCustomerSegment(c.lastVisit);
               const segStyle = SEGMENT_STYLES[segment];
               return (
-                <label key={c.id} className="flex cursor-pointer items-center gap-3 px-3.5 py-2 transition hover:bg-gray-50/70">
+                <label
+                  key={c.id}
+                  className="flex cursor-pointer items-center gap-2 bg-white px-3 py-1.5 transition hover:bg-gray-50"
+                  title={`${SEGMENT_LABELS[segment]} · ${c.phone || "no phone"}`}
+                >
+                  {/* Named explicitly: the wrapping <label> would otherwise
+                      hand this checkbox the row's entire text as its accessible
+                      name — "Asha Menon 9000000001 Dine-in Active" — which is
+                      what a screen reader reads out for every one of several
+                      hundred rows. */}
                   <input
                     type="checkbox"
+                    aria-label={`Select ${c.name || c.phone || `customer ${c.id}`}`}
                     checked={selectedIds.has(c.id)}
                     onChange={() => toggleOne(c.id)}
                     className="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-400"
                   />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-semibold text-gray-800">{c.name}</p>
-                    <p className="text-[11px] text-gray-400">{c.phone}</p>
-                  </div>
-                  {c.preferredOrderType && (
-                    <span className="rounded-tag bg-gray-100 px-2 py-0.5 text-[9px] font-semibold text-gray-500">
-                      {CATEGORY_OPTIONS.find((o) => o.key === c.preferredOrderType)?.label || c.preferredOrderType}
-                    </span>
-                  )}
-                  <span className={`rounded-tag px-2 py-0.5 text-[9px] font-semibold ${segStyle.bg} ${segStyle.text}`}>
-                    {SEGMENT_LABELS[segment]}
+                  {/* The segment leads rather than trails. As a right-aligned
+                      chip it sat at the far edge of the row, a long way from the
+                      name it describes; as a dot beside the checkbox it reads as
+                      part of the person. The full word is in the row's title and
+                      in the legend above. `dot` was added to SEGMENT_STYLES when
+                      the Customers page moved to this convention — the field
+                      exists so this screen could follow without the shared map
+                      changing shape. */}
+                  <span
+                    className={`h-2 w-2 shrink-0 ${segStyle.dot}`}
+                    aria-label={SEGMENT_LABELS[segment]}
+                    role="img"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-gray-800">
+                    {c.name || "Unnamed"}
+                  </span>
+                  <span className="shrink-0 text-[10px] tabular-nums text-gray-400">
+                    {c.phone || "—"}
                   </span>
                 </label>
               );
@@ -206,42 +344,6 @@ export default function BulkSendPanel({ templates }: { templates: WhatsAppTempla
         )}
       </div>
 
-      <div className="rounded-card border border-surface-border bg-surface-card p-3.5 shadow-card">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="w-full sm:max-w-xs">
-            <label className="mb-1 block text-[11px] font-semibold text-gray-600">Template</label>
-            <Select value={templateId} onChange={(e) => setTemplateId(Number(e.target.value))} className="h-9 w-full text-[12px]">
-              <option value="">Select a template…</option>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </Select>
-          </div>
-          <Button
-            leftIcon={<PaperAirplaneIcon className="h-4 w-4" />}
-            onClick={handleSend}
-            loading={sending}
-            disabled={!templateId || selectedIds.size === 0}
-          >
-            Send to {selectedIds.size} customer{selectedIds.size === 1 ? "" : "s"}
-          </Button>
-        </div>
-
-        {previewMessage && (
-          <div className="mt-3 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-[12px] text-gray-600">
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">Preview (first selected customer)</p>
-            {previewMessage}
-          </div>
-        )}
-
-        {error && <Alert variant="danger" className="mt-3">{error}</Alert>}
-        {result && (
-          <Alert variant={result.failed > 0 ? "warning" : "success"} className="mt-3">
-            Sent {result.sent} of {result.total} message{result.total === 1 ? "" : "s"}
-            {result.failed > 0 ? ` — ${result.failed} failed.` : "."}
-          </Alert>
-        )}
-      </div>
     </div>
   );
 }

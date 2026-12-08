@@ -9,8 +9,10 @@ import {
   useResetScenarioFieldsMutation,
   useUpdateScenarioMutation,
 } from "@/store/api/scenariosApi";
-import { OVERRIDE_FIELD_GROUPS, OVERRIDE_FIELDS, SCENARIO_TYPE_STYLES } from "./scenarioCategories";
+import { FIELD_CLASS, OVERRIDE_FIELD_GROUPS, OVERRIDE_FIELDS } from "./scenarioCategories";
+import { ActiveLabel, Field, ScenarioTypeLabel, UnitInput } from "./scenarioUi";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
 import {
   ArchiveBoxIcon,
   ArrowLeftIcon,
@@ -19,16 +21,15 @@ import {
   CheckIcon,
   DocumentDuplicateIcon,
   PlusIcon,
+  RectangleStackIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { notify } from "@/utils/notify";
 import { confirmAction } from "@/utils/confirmAction";
 
-export default function ScenariosTab() {
+export default function ScenariosTab({ scopeBranchId }: { scopeBranchId: string }) {
   const { branches } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
-
-  const [scopeBranchId, setScopeBranchId] = useState<string>("restaurant");
 
   const restaurantId = user?.restaurantId as number;
   const { data: scenarios = [], isFetching: loading } = useGetScenariosQuery(
@@ -53,6 +54,9 @@ export default function ScenariosTab() {
   const [formName, setFormName] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [formBranchId, setFormBranchId] = useState<string>("restaurant");
+
+  const setOverride = (key: string, value: string) =>
+    setOverrideValues((prev) => ({ ...prev, [key]: value }));
 
   const openCreate = () => {
     setFormName("");
@@ -126,7 +130,7 @@ export default function ScenariosTab() {
   const handleResetField = (fieldKey: string) => {
     // Local-only until Save — clearing to "" and saving sends an explicit
     // null for this field, which the backend treats as "inherit the default".
-    setOverrideValues((prev) => ({ ...prev, [fieldKey]: "" }));
+    setOverride(fieldKey, "");
   };
 
   const handleResetAll = async () => {
@@ -192,282 +196,282 @@ export default function ScenariosTab() {
     }
   };
 
-  const typeBadge = (type: string) => {
-    const style = SCENARIO_TYPE_STYLES[type] || SCENARIO_TYPE_STYLES.CUSTOM;
-    return <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.bg} ${style.text}`}>{type}</span>;
-  };
-
   // ── LIST VIEW ──────────────────────────────────────────────────────────
   if (view === "list") {
     return (
-      <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="text-[16px] font-bold text-gray-900">Scenarios</h3>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={scopeBranchId}
-              onChange={(e) => setScopeBranchId(e.target.value)}
-              className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none"
-            >
-              <option value="restaurant">Restaurant-wide (all branches)</option>
-              {(branches || []).map((b: any) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
+      <Panel
+        title="Scenarios"
+        icon={RectangleStackIcon}
+        trailing={
+          <div className="flex items-center gap-2">
+            {scenarios.length > 0 && <Tally>{scenarios.length}</Tally>}
             <button
               type="button"
               onClick={openCreate}
-              className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-4 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000]"
+              className="flex items-center gap-1 rounded-md bg-[#b10000] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000]"
             >
-              <PlusIcon className="h-3.5 w-3.5" /> Create Scenario
+              <PlusIcon className="h-3 w-3" /> Create Scenario
             </button>
           </div>
-        </div>
+        }
+      >
+        {loading && <SkeletonRows count={4} />}
 
-        {loading ? (
-          <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">Loading…</div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+        {!loading && scenarios.length === 0 && (
+          <EmptyState title="No scenarios for this scope yet — create one to start planning." />
+        )}
+
+        {!loading && scenarios.length > 0 && (
+          <div className="overflow-x-auto">
             <MobileTableCards>
-            <table className="w-full text-[12px] min-w-[36rem]">
-              <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">Name</th>
-                  <th className="px-4 py-2 text-left">Type</th>
-                  <th className="px-4 py-2 text-left">Status</th>
-                  <th className="px-4 py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {scenarios.map((s) => (
-                  <tr key={s.id} className="border-t border-gray-100 hover:bg-gray-50/60">
-                    <td className="px-4 py-2.5">
-                      <button type="button" onClick={() => openDetail(s)} className="font-semibold text-gray-900 hover:text-[#b10000]">
-                        {s.name}
-                      </button>
-                      {s.description && <p className="text-[10px] text-gray-400">{s.description}</p>}
-                    </td>
-                    <td className="px-4 py-2.5">{typeBadge(s.type)}</td>
-                    <td className="px-4 py-2.5">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.isActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
-                        {s.isActive ? "Active" : "Archived"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <div className="flex justify-end gap-1.5">
+              <table className="w-full min-w-[32rem] text-[11px]">
+                <thead className="bg-gray-50 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left">Name</th>
+                    <th className="px-3 py-1.5 text-left">Type</th>
+                    <th className="px-3 py-1.5 text-left">Status</th>
+                    <th className="px-3 py-1.5 text-right" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {scenarios.map((s) => (
+                    <tr
+                      key={s.id}
+                      className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+                    >
+                      <td className="px-3 py-1.5">
                         <button
                           type="button"
-                          onClick={() => handleClone(s.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2 py-1 text-[10px] font-semibold text-gray-600 hover:bg-gray-50"
+                          onClick={() => openDetail(s)}
+                          className="font-semibold text-gray-900 transition hover:text-[#b10000]"
                         >
-                          <DocumentDuplicateIcon className="h-3 w-3" /> Clone
+                          {s.name}
                         </button>
-                        {s.type === "CUSTOM" && (
+                        {s.description && (
+                          <p className="text-[10px] text-gray-400">{s.description}</p>
+                        )}
+                      </td>
+                      <td className="px-3 py-1.5"><ScenarioTypeLabel type={s.type} /></td>
+                      <td className="px-3 py-1.5"><ActiveLabel isActive={s.isActive} /></td>
+                      <td className="px-3 py-1.5 text-right">
+                        <div className="flex justify-end gap-1">
                           <button
                             type="button"
-                            onClick={() => handleDelete(s)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[10px] font-semibold text-red-600 hover:bg-red-50"
+                            onClick={() => handleClone(s.id)}
+                            aria-label={`Clone ${s.name}`}
+                            title="Clone"
+                            className="rounded p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
                           >
-                            <TrashIcon className="h-3 w-3" /> Delete
+                            <DocumentDuplicateIcon className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          {s.type === "CUSTOM" && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(s)}
+                              aria-label={`Delete ${s.name}`}
+                              title="Delete"
+                              className="rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
+                            >
+                              <TrashIcon className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </MobileTableCards>
           </div>
         )}
-      </div>
+      </Panel>
     );
   }
+
+  const backButton = (
+    <button
+      type="button"
+      onClick={() => setView("list")}
+      className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 transition hover:text-gray-800"
+    >
+      <ArrowLeftIcon className="h-3 w-3" /> Back to Scenarios
+    </button>
+  );
+
+  /** The override grid, shared by the create and edit views. */
+  const overrideGroups = (disabled: boolean, withReset: boolean) =>
+    OVERRIDE_FIELD_GROUPS.map((group) => (
+      <div key={group} className="px-3 py-2">
+        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-gray-400">{group}</p>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {OVERRIDE_FIELDS.filter((f) => f.group === group).map((f) => {
+            const value = overrideValues[f.key] ?? "";
+            return (
+              <Field
+                key={f.key}
+                label={f.label}
+                action={
+                  withReset && value !== "" ? (
+                    <button
+                      type="button"
+                      onClick={() => handleResetField(f.key)}
+                      className="text-[10px] font-semibold text-gray-400 transition hover:text-[#b10000]"
+                    >
+                      Reset
+                    </button>
+                  ) : undefined
+                }
+              >
+                <UnitInput
+                  unit={f.unit}
+                  value={value}
+                  onChange={(e) => setOverride(f.key, e.target.value)}
+                  placeholder="Inherit"
+                  disabled={disabled}
+                  aria-label={f.label}
+                />
+              </Field>
+            );
+          })}
+        </div>
+      </div>
+    ));
 
   // ── CREATE VIEW ────────────────────────────────────────────────────────
   if (view === "create") {
     return (
-      <div className="space-y-4">
-        <button type="button" onClick={() => setView("list")} className="flex items-center gap-1 text-[12px] font-semibold text-gray-500 hover:text-gray-700">
-          <ArrowLeftIcon className="h-3.5 w-3.5" /> Back to Scenarios
-        </button>
+      <div className="space-y-2">
+        {backButton}
 
-        <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <h3 className="mb-4 text-[15px] font-bold text-gray-900">Create Scenario</h3>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-gray-600">Scenario Name</label>
+        <Panel
+          title="Create Scenario"
+          trailing={
+            <button
+              type="button"
+              onClick={handleCreate}
+              disabled={saving}
+              className="rounded-md bg-[#b10000] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000] disabled:opacity-50"
+            >
+              {saving ? "Creating…" : "Create Scenario"}
+            </button>
+          }
+        >
+          <div className="grid grid-cols-1 gap-2 border-b border-gray-100 px-3 py-2 sm:grid-cols-3">
+            <Field label="Scenario Name">
               <input
                 type="text"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 placeholder="e.g. Aggressive Delivery Push"
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-red-300 focus:bg-white"
+                className={`${FIELD_CLASS} px-2 py-1.5`}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-gray-600">Description</label>
+            </Field>
+            <Field label="Description">
               <input
                 type="text"
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
                 placeholder="Optional"
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-red-300 focus:bg-white"
+                className={`${FIELD_CLASS} px-2 py-1.5`}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-gray-600">Scope</label>
+            </Field>
+            <Field label="Scope">
               <select
                 value={formBranchId}
                 onChange={(e) => setFormBranchId(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-red-300 focus:bg-white"
+                className={`${FIELD_CLASS} px-2 py-1.5`}
               >
                 <option value="restaurant">Restaurant-wide (all branches)</option>
                 {(branches || []).map((b: any) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
               </select>
-            </div>
+            </Field>
           </div>
 
-          <p className="mb-3 mt-5 text-[11px] text-gray-500">
-            Every field is optional — leave blank to inherit from Financial Assumptions / real actuals. Set only what this scenario should change.
+          <p className="border-b border-gray-100 bg-gray-50 px-3 py-1.5 text-[10px] text-gray-500">
+            Every field is optional — leave blank to inherit from Financial Assumptions / real
+            actuals. Set only what this scenario should change.
           </p>
-          {OVERRIDE_FIELD_GROUPS.map((group) => (
-            <div key={group} className="mb-4">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">{group}</p>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {OVERRIDE_FIELDS.filter((f) => f.group === group).map((f) => (
-                  <div key={f.key}>
-                    <label className="mb-1 block text-[11px] font-medium text-gray-600">{f.label}</label>
-                    <div className="relative">
-                      {f.unit === "currency" && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">₹</span>}
-                      <input
-                        type="number"
-                        value={overrideValues[f.key] ?? ""}
-                        onChange={(e) => setOverrideValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                        placeholder="Inherit"
-                        className={`w-full rounded-xl border border-gray-200 bg-gray-50 py-2 text-sm outline-none focus:border-red-300 focus:bg-white ${f.unit === "currency" ? "pl-7 pr-3" : "px-3"}`}
-                      />
-                      {f.unit === "percentage" && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">%</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
 
-          <div className="mt-5 flex justify-end">
-            <button
-              type="button"
-              onClick={handleCreate}
-              disabled={saving}
-              className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-4 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000] disabled:opacity-50"
-            >
-              {saving ? "Creating…" : "Create Scenario"}
-            </button>
-          </div>
-        </div>
+          <div className="divide-y divide-gray-100">{overrideGroups(false, false)}</div>
+        </Panel>
       </div>
     );
   }
 
   // ── EDIT VIEW ─────────────────────────────────────────────────────────
   const isCustom = selectedScenario?.type === "CUSTOM";
+  const scenarioBranch =
+    branches?.find((b: any) => b.id === selectedScenario?.branchId)?.name || "Restaurant-wide";
 
   return (
-    <div className="space-y-4">
-      <button type="button" onClick={() => setView("list")} className="flex items-center gap-1 text-[12px] font-semibold text-gray-500 hover:text-gray-700">
-        <ArrowLeftIcon className="h-3.5 w-3.5" /> Back to Scenarios
-      </button>
+    <div className="space-y-2">
+      {backButton}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="text-[16px] font-bold text-gray-900">{selectedScenario?.name}</h3>
-          {typeBadge(selectedScenario?.type)}
-          <span className="text-[11px] text-gray-400">
-            {branches?.find((b: any) => b.id === selectedScenario?.branchId)?.name || "Restaurant-wide"}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {isCustom && (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-gray-200 bg-white px-3 py-2">
+        <h3 className="text-[14px] font-bold text-gray-900">{selectedScenario?.name}</h3>
+        <ScenarioTypeLabel type={selectedScenario?.type} />
+        <ActiveLabel isActive={Boolean(selectedScenario?.isActive)} />
+        <span className="text-[11px] text-gray-400">{scenarioBranch}</span>
+
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {isCustom ? (
             <button
               type="button"
               onClick={handleResetAll}
-              className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+              className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"
             >
-              <ArrowUturnLeftIcon className="h-3.5 w-3.5" /> Reset All
+              <ArrowUturnLeftIcon className="h-3 w-3" /> Reset All
             </button>
-          )}
-          {!isCustom && (
+          ) : (
             <button
               type="button"
               onClick={() => handleClone(selectedScenario.id)}
-              className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+              className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"
             >
-              <DocumentDuplicateIcon className="h-3.5 w-3.5" /> Clone to Customize
+              <DocumentDuplicateIcon className="h-3 w-3" /> Clone to Customize
             </button>
           )}
           <button
             type="button"
             onClick={handleToggleActive}
-            className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[12px] font-semibold shadow-sm transition ${
-              selectedScenario?.isActive ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100" : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-            }`}
+            className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 transition hover:bg-gray-50"
           >
-            {selectedScenario?.isActive ? <ArchiveBoxIcon className="h-3.5 w-3.5" /> : <CheckCircleIcon className="h-3.5 w-3.5" />}
-            {selectedScenario?.isActive ? "Archive" : "Reactivate"}
+            {selectedScenario?.isActive ? (
+              <>
+                <ArchiveBoxIcon className="h-3 w-3" /> Archive
+              </>
+            ) : (
+              <>
+                <CheckCircleIcon className="h-3 w-3" /> Reactivate
+              </>
+            )}
           </button>
           {isCustom && (
             <button
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="flex items-center gap-1.5 rounded-xl bg-[#b10000] px-3 py-2 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#950000] disabled:opacity-50"
+              className="flex items-center gap-1 rounded-md bg-[#b10000] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#950000] disabled:opacity-50"
             >
-              <CheckIcon className="h-3.5 w-3.5" /> {saving ? "Saving…" : "Save Changes"}
+              <CheckIcon className="h-3 w-3" /> {saving ? "Saving…" : "Save Changes"}
             </button>
           )}
         </div>
       </div>
 
       {!isCustom && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[11px] font-medium text-amber-800">
-          Built-in scenarios have fixed assumptions (Conservative −5%, Expected 0%, Optimistic +10% revenue/order growth) so every restaurant shares the same baseline — they can't be edited. Use "Clone to Customize" above to start a Custom scenario from these values.
-        </div>
+        <p className="border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+          Built-in scenarios have fixed assumptions (Conservative −5%, Expected 0%, Optimistic +10%
+          revenue/order growth) so every restaurant shares the same baseline — they can't be edited.
+          Use "Clone to Customize" above to start a Custom scenario from these values.
+        </p>
       )}
 
-      {OVERRIDE_FIELD_GROUPS.map((group) => (
-        <div key={group} className="overflow-hidden rounded-xl border border-gray-200">
-          <div className="bg-gray-50 px-4 py-2 text-[12px] font-bold text-gray-900">{group}</div>
-          <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 xl:grid-cols-3">
-            {OVERRIDE_FIELDS.filter((f) => f.group === group).map((f) => (
-              <div key={f.key}>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="block text-[11px] font-medium text-gray-600">{f.label}</label>
-                  {isCustom && overrideValues[f.key] !== "" && overrideValues[f.key] !== undefined && (
-                    <button type="button" onClick={() => handleResetField(f.key)} className="text-[10px] font-semibold text-gray-400 hover:text-[#b10000]">
-                      Reset
-                    </button>
-                  )}
-                </div>
-                <div className="relative">
-                  {f.unit === "currency" && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">₹</span>}
-                  <input
-                    type="number"
-                    value={overrideValues[f.key] ?? ""}
-                    onChange={(e) => setOverrideValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                    placeholder="Inherit"
-                    disabled={!isCustom}
-                    className={`w-full rounded-xl border border-gray-200 py-2 text-sm outline-none focus:border-red-300 focus:bg-white ${f.unit === "currency" ? "pl-7 pr-3" : "px-3"} ${isCustom ? "bg-gray-50" : "cursor-not-allowed bg-gray-100 text-gray-400"}`}
-                  />
-                  {f.unit === "percentage" && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-gray-400">%</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
+      <Panel title="Overrides">
+        <div className="divide-y divide-gray-100">{overrideGroups(!isCustom, isCustom)}</div>
+      </Panel>
     </div>
   );
 }

@@ -17,12 +17,12 @@ describe("onboarding storage", () => {
       ...DEFAULT_ONBOARDING_STATE,
       welcomed: true,
       visited: ["visit-bills"],
-      celebratedLevels: [1],
+      celebratedChapters: [1],
     });
     expect(readOnboardingState(1)).toMatchObject({
       welcomed: true,
       visited: ["visit-bills"],
-      celebratedLevels: [1],
+      celebratedChapters: [1],
     });
     expect(readOnboardingState(2)).toEqual(DEFAULT_ONBOARDING_STATE);
     expect(onboardingStorageKey(1)).not.toBe(onboardingStorageKey(2));

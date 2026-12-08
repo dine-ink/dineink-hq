@@ -43,7 +43,7 @@ export default function HeroSection() {
       <div className="mx-auto max-w-7xl px-6 py-24 sm:py-32 lg:flex lg:items-center lg:gap-x-12 lg:px-8 lg:py-40">
         <div className="mx-auto max-w-2xl lg:mx-0 lg:flex-auto">
           <div className="flex">
-            <div className="inline-flex items-center gap-x-3 rounded-full bg-white px-4 py-1.5 text-sm text-slate-600 ring-1 ring-red-100">
+            <div className="inline-flex items-center gap-x-3 bg-white px-4 py-1.5 text-sm text-slate-600 ring-1 ring-red-100">
               <span className="font-semibold text-[#b10000]">Now live</span>
               <span aria-hidden="true" className="h-4 w-px bg-slate-900/10" />
               <span>Built for Indian restaurants</span>

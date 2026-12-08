@@ -1,12 +1,61 @@
 import { useAppSelector } from "@/store";
 import { useGetInvestmentPortfolioQuery } from "@/store/api/investmentApi";
-import { fmtCategoryValue, riskLevelFor, RISK_STYLES } from "./investmentCategories";
+import { fmtCategoryValue, riskLevelFor, signedText } from "./investmentCategories";
+import { Metric, MetricStrip, RiskLabel } from "./investmentUi";
 import InvestmentCharts from "./InvestmentCharts";
-import {
-  ArrowTrendingUpIcon,
-  ExclamationTriangleIcon,
-  TrophyIcon,
-} from "@heroicons/react/24/outline";
+import { EmptyState, Panel, Skeleton, Tally } from "@/components/common/dashboardUi";
+import { ExclamationTriangleIcon, TrophyIcon } from "@heroicons/react/24/outline";
+
+/** One project as a row: name and scope on the left, the four figures on the right. */
+function ProjectRow({ item }: { item: any }) {
+  const { project, metrics } = item;
+  const risk = riskLevelFor(metrics.npv, metrics.paybackPeriodYears, project.projectLifeYears);
+
+  const figures = [
+    {
+      label: "ROI",
+      value: metrics.roiPercentage != null ? `${metrics.roiPercentage.toFixed(1)}%` : "—",
+      className: signedText(metrics.roiPercentage),
+    },
+    {
+      label: "NPV",
+      value: fmtCategoryValue(metrics.npv, "currency"),
+      className: signedText(metrics.npv),
+    },
+    {
+      label: "IRR",
+      value: metrics.irrPercentage != null ? `${metrics.irrPercentage.toFixed(1)}%` : "—",
+      className: "text-gray-900",
+    },
+    {
+      label: "Payback",
+      value:
+        metrics.paybackPeriodYears != null ? `${metrics.paybackPeriodYears.toFixed(1)}y` : "Never",
+      className: metrics.paybackPeriodYears != null ? "text-gray-900" : "text-red-700",
+    },
+  ];
+
+  return (
+    <div className="px-3 py-2 transition-colors hover:bg-gray-50/70">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="truncate text-[12px] font-semibold text-gray-900">{project.name}</p>
+        <RiskLabel risk={risk} />
+      </div>
+      <p className="text-[10px] text-gray-500">{project.branch?.name || "Restaurant-wide"}</p>
+
+      <dl className="mt-1.5 grid grid-cols-4 gap-2">
+        {figures.map((f) => (
+          <div key={f.label}>
+            <dt className="text-[9px] font-semibold uppercase tracking-wide text-gray-400">
+              {f.label}
+            </dt>
+            <dd className={`text-[12px] font-bold tabular-nums ${f.className}`}>{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
 
 export default function OverviewTab() {
   const { user } = useAppSelector((s) => s.auth);
@@ -18,109 +67,95 @@ export default function OverviewTab() {
     { skip: !user?.restaurantId },
   );
 
-  if (loading) return <div className="flex h-40 items-center justify-center text-[12px] text-gray-400">Loading portfolio…</div>;
-
-  if (!portfolio || portfolio.projectCount === 0) {
+  if (loading) {
     return (
-      <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50 text-[12px] text-gray-400">
-        No investment projects yet — add one under the Projects tab to see portfolio analysis here.
+      <div className="space-y-2">
+        <Skeleton className="h-16 w-full " />
+        <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+          <Skeleton className="h-40 " />
+          <Skeleton className="h-40 " />
+        </div>
       </div>
     );
   }
 
-  const ProjectRow = ({ item, highlight: _highlight }: { item: any; highlight: "good" | "bad" }) => {
-    const risk = riskLevelFor(item.metrics.npv, item.metrics.paybackPeriodYears, item.project.projectLifeYears);
-    const style = RISK_STYLES[risk];
+  if (!portfolio || portfolio.projectCount === 0) {
     return (
-      <div className={`rounded-xl border ${style.border} ${style.bg} p-3`}>
-        <div className="flex items-center justify-between">
-          <p className="text-[12px] font-bold text-gray-900">{item.project.name}</p>
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${style.text}`}>{risk} risk</span>
-        </div>
-        <p className="text-[10px] text-gray-500">{item.project.branch?.name || "Restaurant-wide"}</p>
-        <div className="mt-2 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-          <div>
-            <p className="text-[9px] font-semibold uppercase text-gray-400">ROI</p>
-            <p className={`text-[12px] font-bold ${(item.metrics.roiPercentage ?? 0) >= 0 ? "text-emerald-700" : "text-red-600"}`}>
-              {item.metrics.roiPercentage != null ? `${item.metrics.roiPercentage.toFixed(1)}%` : "—"}
-            </p>
-          </div>
-          <div>
-            <p className="text-[9px] font-semibold uppercase text-gray-400">NPV</p>
-            <p className="text-[12px] font-bold text-gray-900">{fmtCategoryValue(item.metrics.npv, "currency")}</p>
-          </div>
-          <div>
-            <p className="text-[9px] font-semibold uppercase text-gray-400">IRR</p>
-            <p className="text-[12px] font-bold text-gray-900">{item.metrics.irrPercentage != null ? `${item.metrics.irrPercentage.toFixed(1)}%` : "—"}</p>
-          </div>
-          <div>
-            <p className="text-[9px] font-semibold uppercase text-gray-400">Payback</p>
-            <p className="text-[12px] font-bold text-gray-900">{item.metrics.paybackPeriodYears != null ? `${item.metrics.paybackPeriodYears.toFixed(1)}y` : "Never"}</p>
-          </div>
-        </div>
-      </div>
+      <Panel title="Investment Portfolio">
+        <EmptyState title="No investment projects yet — add one under the Projects tab to see portfolio analysis here." />
+      </Panel>
     );
-  };
+  }
 
   return (
-    <div className="space-y-4">
-      <h3 className="text-[16px] font-bold text-gray-900">Investment Portfolio</h3>
+    <div className="space-y-2">
+      <MetricStrip>
+        <Metric
+          label="Capital Deployed"
+          value={fmtCategoryValue(portfolio.totalCapitalDeployed, "currency")}
+          hint={`${portfolio.projectCount} active project${portfolio.projectCount === 1 ? "" : "s"}`}
+        />
+        <Metric
+          label="Average ROI"
+          value={portfolio.averageROI != null ? `${portfolio.averageROI.toFixed(1)}%` : "—"}
+          valueClass={signedText(portfolio.averageROI)}
+        />
+        <Metric
+          label="Total NPV"
+          value={fmtCategoryValue(portfolio.totalNPV, "currency")}
+          valueClass={signedText(portfolio.totalNPV)}
+        />
+        <Metric
+          label="Expected Annual Return"
+          value={fmtCategoryValue(portfolio.expectedAnnualReturn, "currency")}
+          hint="Year 1, across all projects"
+        />
+      </MetricStrip>
 
-      {/* PORTFOLIO SUMMARY CARDS */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Capital Deployed</p>
-          <p className="mt-2 text-[18px] font-extrabold text-gray-900">{fmtCategoryValue(portfolio.totalCapitalDeployed, "currency")}</p>
-          <p className="mt-1 text-[10px] text-gray-400">{portfolio.projectCount} active project(s)</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Average ROI</p>
-          <p className={`mt-2 text-[18px] font-extrabold ${(portfolio.averageROI ?? 0) >= 0 ? "text-emerald-700" : "text-red-600"}`}>
-            {portfolio.averageROI != null ? `${portfolio.averageROI.toFixed(1)}%` : "—"}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Total NPV</p>
-          <p className={`mt-2 text-[18px] font-extrabold ${portfolio.totalNPV >= 0 ? "text-emerald-700" : "text-red-600"}`}>{fmtCategoryValue(portfolio.totalNPV, "currency")}</p>
-        </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">Expected Annual Return</p>
-          <p className="mt-2 text-[18px] font-extrabold text-gray-900">{fmtCategoryValue(portfolio.expectedAnnualReturn, "currency")}</p>
-          <p className="mt-1 text-[10px] text-gray-400">Year 1, across all projects</p>
-        </div>
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+        <Panel
+          title="Top Performing"
+          icon={TrophyIcon}
+          iconClass="text-amber-500"
+          trailing={
+            portfolio.topPerforming.length > 0 ? (
+              <Tally>{portfolio.topPerforming.length}</Tally>
+            ) : undefined
+          }
+        >
+          {portfolio.topPerforming.length === 0 ? (
+            <EmptyState title="No positive-NPV projects yet." />
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {portfolio.topPerforming.map((item: any) => (
+                <ProjectRow key={item.project.id} item={item} />
+              ))}
+            </div>
+          )}
+        </Panel>
+
+        <Panel
+          title="Requiring Attention"
+          icon={ExclamationTriangleIcon}
+          iconClass="text-red-600"
+          trailing={
+            portfolio.needsAttention.length > 0 ? (
+              <Tally>{portfolio.needsAttention.length}</Tally>
+            ) : undefined
+          }
+        >
+          {portfolio.needsAttention.length === 0 ? (
+            <EmptyState title="Every project has a positive NPV and a viable payback." />
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {portfolio.needsAttention.map((item: any) => (
+                <ProjectRow key={item.project.id} item={item} />
+              ))}
+            </div>
+          )}
+        </Panel>
       </div>
 
-      {/* TOP PERFORMING / NEEDS ATTENTION */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div>
-          <h4 className="mb-2 flex items-center gap-1.5 text-[13px] font-bold text-gray-900">
-            <TrophyIcon className="h-4 w-4 text-amber-500" /> Top Performing Projects
-          </h4>
-          <div className="space-y-2">
-            {portfolio.topPerforming.length > 0 ? (
-              portfolio.topPerforming.map((item: any) => <ProjectRow key={item.project.id} item={item} highlight="good" />)
-            ) : (
-              <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 p-3 text-center text-[11px] text-gray-400">No positive-NPV projects yet.</div>
-            )}
-          </div>
-        </div>
-        <div>
-          <h4 className="mb-2 flex items-center gap-1.5 text-[13px] font-bold text-gray-900">
-            <ExclamationTriangleIcon className="h-4 w-4 text-red-500" /> Projects Requiring Attention
-          </h4>
-          <div className="space-y-2">
-            {portfolio.needsAttention.length > 0 ? (
-              portfolio.needsAttention.map((item: any) => <ProjectRow key={item.project.id} item={item} highlight="bad" />)
-            ) : (
-              <div className="rounded-xl border border-dashed border-emerald-200 bg-emerald-50 p-3 text-center text-[11px] text-emerald-700">
-                <ArrowTrendingUpIcon className="mx-auto mb-1 h-4 w-4" /> Every project has a positive NPV and a viable payback.
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* CHARTS */}
       <InvestmentCharts projects={portfolio.projects} />
     </div>
   );

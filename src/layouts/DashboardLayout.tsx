@@ -51,9 +51,9 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import {
   GUIDE_ROLES,
   OnboardingProvider,
-  QuestCoachmark,
-  QuestDrawer,
-  QuestLauncher,
+  TaskTracker,
+  GuideDrawer,
+  GuideLauncher,
   WelcomeTour,
   useOnboarding,
 } from "@/components/onboarding";
@@ -62,84 +62,87 @@ import { setPreset, setCustomRange } from "@/store/slices/dateRangeSlice";
 import type { Preset } from "@/store/slices/dateRangeSlice";
 import { clampToToday, todayISO } from "@/utils/dates";
 
-const NAV = [
-  { name: "Dashboard", href: "/dashboard", icon: HomeIcon },
-  { name: "Shops", href: "/dashboard/shops", icon: BuildingStorefrontIcon },
-  { name: "Bills", href: "/dashboard/bills", icon: CreditCardIcon },
-  { name: "Customers", href: "/dashboard/customers", icon: UsersIcon },
+/**
+ * The sidebar, grouped.
+ *
+ * These twenty-eight destinations were one flat list, which meant finding
+ * "Investment Analysis" was a linear scan past Attendance, Kitchen and Vendors.
+ * Grouping them is the whole nav design — to move an item, move its line.
+ *
+ * `roles` on an item hides it from anyone whose role isn't listed, backing the
+ * RequireRole route guard on the same pages (see routes/RequireRole.tsx). A
+ * group whose items are all hidden disappears with them.
+ */
+const NAV_GROUPS = [
   {
-    name: "Operations",
-    href: "/dashboard/menu-management",
-    icon: ClipboardDocumentListIcon,
-  },
-  { name: "Insights", href: "/dashboard/insights", icon: ChartBarIcon },
-  { name: "Reports", href: "/dashboard/reports", icon: DocumentChartBarIcon },
-  {
-    name: "Financial Statements",
-    href: "/dashboard/financial-statements",
-    icon: DocumentTextIcon,
-  },
-  {
-    name: "Budget vs Actual",
-    href: "/dashboard/budget",
-    icon: ChartBarSquareIcon,
+    label: "Overview",
+    items: [
+      { name: "Dashboard", href: "/dashboard", icon: HomeIcon },
+      { name: "Executive Dashboard", href: "/dashboard/executive", icon: Squares2X2Icon },
+      { name: "AI Financial Advisor", href: "/dashboard/ai-advisor", icon: SparklesIcon },
+    ],
   },
   {
-    name: "Scenario Analysis",
-    href: "/dashboard/scenario-analysis",
-    icon: BeakerIcon,
+    label: "Analytics",
+    items: [
+      { name: "Insights", href: "/dashboard/insights", icon: ChartBarIcon },
+      { name: "Reports", href: "/dashboard/reports", icon: DocumentChartBarIcon },
+      { name: "Compare", href: "/dashboard/comparison", icon: ArrowsRightLeftIcon },
+    ],
   },
   {
-    name: "Forecasting",
-    href: "/dashboard/forecasting",
-    icon: PresentationChartLineIcon,
+    label: "Finance & Planning",
+    items: [
+      { name: "Financial Statements", href: "/dashboard/financial-statements", icon: DocumentTextIcon },
+      { name: "Budget vs Actual", href: "/dashboard/budget", icon: ChartBarSquareIcon },
+      { name: "Forecasting", href: "/dashboard/forecasting", icon: PresentationChartLineIcon },
+      { name: "Scenario Analysis", href: "/dashboard/scenario-analysis", icon: BeakerIcon },
+      { name: "Investment Analysis", href: "/dashboard/investment-analysis", icon: BuildingLibraryIcon },
+      { name: "Cash Flow", href: "/dashboard/cash-flow", icon: BanknotesIcon, roles: ["OWNER", "MANAGER"] },
+    ],
   },
   {
-    name: "Investment Analysis",
-    href: "/dashboard/investment-analysis",
-    icon: BuildingLibraryIcon,
+    label: "Money",
+    items: [
+      { name: "Bills", href: "/dashboard/bills", icon: CreditCardIcon },
+      { name: "Cash", href: "/dashboard/cash", icon: BanknotesIcon },
+      { name: "Dues", href: "/dashboard/dues", icon: DocumentTextIcon, roles: ["OWNER", "MANAGER"] },
+      { name: "Banking", href: "/dashboard/banking", icon: BuildingLibraryIcon, roles: ["OWNER", "MANAGER"] },
+    ],
   },
   {
-    name: "Executive Dashboard",
-    href: "/dashboard/executive",
-    icon: Squares2X2Icon,
+    label: "Operations",
+    items: [
+      { name: "Menu & Recipes", href: "/dashboard/menu-management", icon: ClipboardDocumentListIcon },
+      { name: "Kitchen", href: "/dashboard/kitchen", icon: FireIcon },
+      { name: "Shops", href: "/dashboard/shops", icon: BuildingStorefrontIcon },
+      { name: "Stock Audit", href: "/dashboard/daily-stock-audit", icon: ClipboardDocumentCheckIcon },
+      { name: "Equipment", href: "/dashboard/equipment", icon: WrenchScrewdriverIcon, roles: ["OWNER", "MANAGER"] },
+      { name: "Vendors", href: "/dashboard/vendors", icon: TruckIcon },
+      { name: "Procurement Intelligence", href: "/dashboard/procurement-intelligence", icon: ScaleIcon },
+    ],
   },
   {
-    name: "AI Financial Advisor",
-    href: "/dashboard/ai-advisor",
-    icon: SparklesIcon,
+    label: "People",
+    items: [
+      { name: "Customers", href: "/dashboard/customers", icon: UsersIcon },
+      { name: "Attendance", href: "/dashboard/attendance", icon: CalendarDaysIcon },
+      { name: "Labor & Capacity", href: "/dashboard/labor-capacity", icon: UserGroupIcon, roles: ["OWNER", "MANAGER"] },
+      { name: "WhatsApp", href: "/dashboard/whatsapp", icon: ChatBubbleLeftRightIcon, roles: ["OWNER", "MANAGER"] },
+    ],
   },
   {
-    name: "Stock Audit",
-    href: "/dashboard/daily-stock-audit",
-    icon: ClipboardDocumentCheckIcon,
+    label: "Admin",
+    items: [
+      { name: "Compliance", href: "/dashboard/compliance", icon: ShieldCheckIcon, roles: ["OWNER", "MANAGER"] },
+    ],
   },
-  { name: "Attendance", href: "/dashboard/attendance", icon: CalendarDaysIcon },
-  { name: "Cash", href: "/dashboard/cash", icon: BanknotesIcon },
-  { name: "Vendors", href: "/dashboard/vendors", icon: TruckIcon },
-  {
-    name: "Procurement Intelligence",
-    href: "/dashboard/procurement-intelligence",
-    icon: ScaleIcon,
-  },
-  { name: "Compare", href: "/dashboard/comparison", icon: ArrowsRightLeftIcon },
-  { name: "Kitchen", href: "/dashboard/kitchen", icon: FireIcon },
-  { name: "Labor & Capacity", href: "/dashboard/labor-capacity", icon: UserGroupIcon, roles: ["OWNER", "MANAGER"] },
-  { name: "Cash Flow", href: "/dashboard/cash-flow", icon: BanknotesIcon, roles: ["OWNER", "MANAGER"] },
-  { name: "Dues", href: "/dashboard/dues", icon: DocumentTextIcon, roles: ["OWNER", "MANAGER"] },
-  { name: "Equipment", href: "/dashboard/equipment", icon: WrenchScrewdriverIcon, roles: ["OWNER", "MANAGER"] },
-  { name: "Compliance", href: "/dashboard/compliance", icon: ShieldCheckIcon, roles: ["OWNER", "MANAGER"] },
-  { name: "WhatsApp", href: "/dashboard/whatsapp", icon: ChatBubbleLeftRightIcon, roles: ["OWNER", "MANAGER"] },
-  { name: "Banking", href: "/dashboard/banking", icon: BuildingLibraryIcon, roles: ["OWNER", "MANAGER"] },
 ];
 
 const navLinkCls = (isActive: boolean, collapsed: boolean) =>
-  `group flex items-center rounded-lg text-[11px] font-semibold transition-all duration-200 ${
-    collapsed ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2"
-  } ${isActive ? "bg-white/15 text-white shadow-sm" : "text-white/60 hover:bg-white/10 hover:text-white"}`;
-
-const iconCls = (isActive: boolean) =>
-  `h-4 w-4 shrink-0 transition ${isActive ? "text-white" : "text-white/60 group-hover:text-white"}`;
+  `group relative flex items-center rounded-md text-[11px] font-semibold transition-colors ${
+    collapsed ? "justify-center p-2" : "gap-2.5 px-2.5 py-1.5"
+  } ${isActive ? "bg-white/15 text-white" : "text-white/65 hover:bg-white/10 hover:text-white"}`;
 
 const PRESETS: { key: Preset; label: string }[] = [
   { key: "today", label: "Today" },
@@ -148,6 +151,19 @@ const PRESETS: { key: Preset; label: string }[] = [
   { key: "quarter", label: "90D" },
   { key: "custom", label: "Custom" },
 ];
+
+/** "12 Apr" / "12 Apr 24" — the raw ISO strings read as machine output in a header. */
+const fmtRangeDate = (iso: string) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "2-digit" }),
+  });
+};
 
 /**
  * The Getting Started guide is mounted here, once, around the whole shell: its
@@ -173,10 +189,10 @@ function DashboardShell() {
   const { user, token } = useAppSelector((s) => s.auth);
   const { preset, from, to } = useAppSelector((s) => s.dateRange);
 
-  // Nav items with a `roles` allowlist are hidden from anyone whose role
-  // isn't in it — the first role-based nav filtering in this app, backing
-  // the RequireRole route guard on the same pages (see routes/RequireRole.tsx).
-  const visibleNav = NAV.filter((item) => !item.roles || item.roles.includes(user?.role));
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.roles || item.roles.includes(user?.role)),
+  })).filter((group) => group.items.length > 0);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -243,7 +259,8 @@ function DashboardShell() {
             <div className="absolute top-3 right-3">
               <button
                 onClick={() => setSidebarOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+                aria-label="Close navigation menu"
+                className="flex h-8 w-8 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20"
               >
                 <XMarkIcon className="h-5 w-5" />
               </button>
@@ -255,17 +272,33 @@ function DashboardShell() {
                 subtitle="Restaurant Intelligence"
               />
             </div>
-            <nav className="flex-1 space-y-1 overflow-y-auto px-3 no-scrollbar">
-              {visibleNav.map((item) => (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
-                >
-                  <item.icon className="h-4.5 w-4.5 shrink-0" />
-                  {item.name}
-                </Link>
+            <nav className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-3">
+              {visibleGroups.map((group) => (
+                <div key={group.label}>
+                  <p className="mb-1 px-2 text-[9px] font-bold uppercase tracking-[0.18em] text-white/40">
+                    {group.label}
+                  </p>
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => (
+                      <NavLink
+                        key={item.name}
+                        to={item.href}
+                        end
+                        onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) =>
+                          `flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-medium transition ${
+                            isActive
+                              ? "bg-white/15 text-white"
+                              : "text-white/75 hover:bg-white/10 hover:text-white"
+                          }`
+                        }
+                      >
+                        <item.icon className="h-4 w-4 shrink-0" />
+                        {item.name}
+                      </NavLink>
+                    ))}
+                  </div>
+                </div>
               ))}
             </nav>
           </DialogPanel>
@@ -274,98 +307,94 @@ function DashboardShell() {
 
       {/* ── DESKTOP SIDEBAR ────────────────────────────────── */}
       <div
-        className={`hidden lg:fixed lg:inset-y-0 lg:z-30 lg:flex lg:flex-col transition-all duration-300 ${collapsed ? "lg:w-[60px]" : "lg:w-[192px]"}`}
+        className={`hidden transition-all duration-200 lg:fixed lg:inset-y-0 lg:z-30 lg:flex lg:flex-col ${collapsed ? "lg:w-[56px]" : "lg:w-[200px]"}`}
       >
-        <div className="relative flex h-full flex-col overflow-hidden bg-[#b10000]">
-          {/* <div className="pointer-events-none absolute -top-16 -left-8 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 right-0 h-40 w-40 rounded-full bg-black/10 blur-3xl" /> */}
-          <div className="relative flex h-12 shrink-0 items-center justify-between px-3">
-            <button
-              onClick={() => setCollapsed(!collapsed)}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className={`${logoMarkClasses("onColor", "sm")} transition hover:bg-white/30`}
+        <div className="flex h-full flex-col overflow-hidden bg-[#b10000]">
+          {/* h-11 matches the top bar exactly, so the brand block and the bar
+              read as one band across the junction rather than missing by 4px. */}
+          <div
+            className={`flex h-11 shrink-0 items-center gap-2 border-b border-white/15 ${collapsed ? "justify-center px-2" : "px-3"}`}
+          >
+            <Link
+              to="/dashboard"
+              aria-label="Go to dashboard"
+              className={`${logoMarkClasses("onColor", "sm")} shrink-0 transition hover:bg-white/30`}
             >
               D
-            </button>
+            </Link>
             {!collapsed && (
-              <div className="ml-2 flex-1 overflow-hidden">
-                <LogoWordmark
-                  tone="onColor"
-                  size="sm"
-                  subtitle="Restaurant OS"
-                />
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <LogoWordmark tone="onColor" size="sm" subtitle="Restaurant OS" />
               </div>
-            )}
-            {!collapsed && (
-              <button
-                onClick={() => setCollapsed(true)}
-                className="flex h-6 w-6 items-center justify-center rounded-lg text-white/60 hover:text-white"
-              >
-                <ChevronLeftIcon className="h-3.5 w-3.5" />
-              </button>
             )}
           </div>
-          <nav className="flex flex-1 flex-col justify-between overflow-y-auto px-2 pb-2 no-scrollbar">
-            <div className="space-y-0.5">
-              {!collapsed && (
-                <p className="mb-1.5 px-1.5 text-[8px] font-bold uppercase tracking-[0.2em] text-red-300/60">
-                  Menu
-                </p>
-              )}
-              {visibleNav.map((item) => (
-                <NavLink
-                  key={item.name}
-                  to={item.href}
-                  end
-                  className={({ isActive }) => navLinkCls(isActive, collapsed)}
-                  title={collapsed ? item.name : undefined}
-                >
-                  {({ isActive }) => (
-                    <>
-                      <item.icon className={iconCls(isActive)} />
-                      {!collapsed && (
-                        <span className="truncate">{item.name}</span>
+
+          <nav className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto px-2 pt-2.5 pb-2">
+            {visibleGroups.map((group, i) => (
+              <div key={group.label}>
+                {collapsed ? (
+                  // A rule instead of a label: the grouping still reads, and a
+                  // 56px rail has no room for one.
+                  i > 0 && <div className="mx-2 mb-2 border-t border-white/15" />
+                ) : (
+                  <p className="mb-1 px-1.5 text-[8px] font-bold uppercase tracking-[0.18em] text-white/40">
+                    {group.label}
+                  </p>
+                )}
+                <div className="space-y-0.5">
+                  {group.items.map((item) => (
+                    <NavLink
+                      key={item.name}
+                      to={item.href}
+                      end
+                      className={({ isActive }) => navLinkCls(isActive, collapsed)}
+                      title={collapsed ? item.name : undefined}
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {/* The active marker reads even when the label is hidden. */}
+                          {isActive && (
+                            <span
+                              className="absolute inset-y-1 left-0 w-0.5 bg-white"
+                              aria-hidden
+                            />
+                          )}
+                          <item.icon className="h-4 w-4 shrink-0" />
+                          {!collapsed && <span className="truncate">{item.name}</span>}
+                        </>
                       )}
-                    </>
-                  )}
-                </NavLink>
-              ))}
-            </div>
-            {collapsed && (
-              <div className="space-y-1">
-                <div className="border-t border-white/10 pt-2">
-                  <button
-                    onClick={() => setCollapsed(false)}
-                    className="flex w-full items-center justify-center py-1.5 text-white/50 hover:text-white transition"
-                  >
-                    <ChevronRightIcon className="h-3.5 w-3.5" />
-                  </button>
+                    </NavLink>
+                  ))}
                 </div>
               </div>
-            )}
+            ))}
           </nav>
+
+          {/* One collapse control, in one place, in both states. */}
+          <button
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="flex shrink-0 items-center justify-center gap-1.5 border-t border-white/15 py-2 text-[10px] font-semibold text-white/50 transition hover:bg-white/10 hover:text-white"
+          >
+            {collapsed ? (
+              <ChevronRightIcon className="h-3.5 w-3.5" />
+            ) : (
+              <>
+                <ChevronLeftIcon className="h-3.5 w-3.5" />
+                Collapse
+              </>
+            )}
+          </button>
         </div>
       </div>
 
       {/* ── MAIN AREA ──────────────────────────────────────── */}
       <div
-        className={`flex h-dvh flex-col overflow-hidden transition-all duration-300 ${collapsed ? "lg:pl-[60px]" : "lg:pl-[192px]"}`}
+        className={`flex h-dvh flex-col overflow-hidden transition-all duration-200 ${collapsed ? "lg:pl-[56px]" : "lg:pl-[200px]"}`}
       >
         {/* TOP BAR */}
-        <header className="relative z-20 shrink-0 bg-[#b10000] shadow-sm">
-          <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            {/* <div className="absolute -top-8 left-1/3 h-32 w-32 rounded-full bg-white/10 blur-3xl" />
-            <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-red-300/20 blur-2xl" /> */}
-          </div>
-          {/* Left curve decoration */}
-          <div className="hidden lg:block">
-            <div className="absolute -bottom-2 left-0 h-2 w-2 bg-[#b10000]">
-              <div className="h-2 w-2 rounded-tl-[24px] bg-gray-100"></div>
-            </div>
-          </div>
-
-          {/* Top row: mobile menu + branch + notifications + profile */}
-          <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 lg:h-11 lg:flex-nowrap lg:justify-between lg:px-4 lg:py-0">
+        <header className="z-20 shrink-0 bg-[#b10000]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 lg:h-11 lg:flex-nowrap lg:justify-between lg:px-4 lg:py-0">
             <button
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation menu"
@@ -376,18 +405,20 @@ function DashboardShell() {
             <div className="lg:hidden">
               <LogoWordmark tone="onColor" size="sm" />
             </div>
-            {/* ── GLOBAL DATE FILTER BAR ─────────────────────── */}
-            <div className="relative order-last w-full min-w-0 overflow-x-auto border-t border-white/10 px-0 py-1.5 lg:order-none lg:w-auto lg:flex-1 lg:border-t-0 lg:px-4">
+
+            {/* ── GLOBAL DATE FILTER ─────────────────────────── */}
+            <div className="no-scrollbar relative order-last w-full min-w-0 overflow-x-auto border-t border-white/10 py-1.5 lg:order-none lg:w-auto lg:flex-1 lg:border-t-0 lg:px-4">
               <div className="flex items-center gap-2 whitespace-nowrap">
-                <div className="flex items-center gap-0.5 rounded-xl border border-white/15 bg-white/10 p-0.5 backdrop-blur">
+                <div className="flex items-center gap-0.5 rounded-md bg-black/15 p-0.5">
                   {PRESETS.map((p) => (
                     <button
                       key={p.key}
                       onClick={() => handlePresetClick(p.key)}
-                      className={`rounded-lg px-3 py-1 text-[11px] font-bold transition-all ${
+                      aria-pressed={preset === p.key}
+                      className={`rounded px-2.5 py-1 text-[11px] font-semibold transition ${
                         preset === p.key
-                          ? "bg-white text-red-600 shadow-sm"
-                          : "text-white/70 hover:text-white hover:bg-white/10"
+                          ? "bg-white text-[#b10000]"
+                          : "text-white/70 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       {p.label}
@@ -395,84 +426,81 @@ function DashboardShell() {
                   ))}
                 </div>
 
-                {/* Show selected range */}
-                <span className="text-[10px] text-white/50">
-                  {from} → {to}
+                <span className="text-[11px] tabular-nums text-white/60">
+                  {fmtRangeDate(from)} – {fmtRangeDate(to)}
                 </span>
 
-                {/* Custom date picker — inline below the pills */}
                 {showCustomPicker && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="date"
                       value={customFrom}
                       max={customTo || todayISO()}
                       onChange={(e) => setCustomFrom(clampToToday(e.target.value))}
-                      className="h-7 rounded-lg border border-white/20 bg-white/15 px-2 text-[11px] text-white outline-none focus:border-white/40 backdrop-blur"
+                      aria-label="Range start"
+                      className="h-7 rounded-md border border-white/25 bg-white/15 px-2 text-[11px] text-white outline-none focus:border-white/50"
                     />
-                    <span className="text-[10px] text-white/60">→</span>
+                    <span className="text-[11px] text-white/60">–</span>
                     <input
                       type="date"
                       value={customTo}
                       min={customFrom || undefined}
                       max={todayISO()}
                       onChange={(e) => setCustomTo(clampToToday(e.target.value))}
-                      className="h-7 rounded-lg border border-white/20 bg-white/15 px-2 text-[11px] text-white outline-none focus:border-white/40 backdrop-blur"
+                      aria-label="Range end"
+                      className="h-7 rounded-md border border-white/25 bg-white/15 px-2 text-[11px] text-white outline-none focus:border-white/50"
                     />
                     <button
                       onClick={handleCustomApply}
-                      className="rounded-lg bg-white px-3 py-1 text-[11px] font-bold text-red-600 transition hover:bg-[#b10000] hover:text-white"
+                      className="rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-[#b10000] transition hover:bg-white/90"
                     >
                       Apply
                     </button>
                     <button
                       onClick={() => setShowCustomPicker(false)}
-                      className="text-white/50 hover:text-white transition"
+                      aria-label="Close date picker"
+                      className="rounded p-1 text-white/60 transition hover:bg-white/10 hover:text-white"
                     >
-                      <XMarkIcon className="h-4 w-4" />
+                      <XMarkIcon className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 )}
               </div>
             </div>
-            <div className="relative ml-auto flex shrink-0 items-center gap-1.5 lg:gap-2">
+
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
               {/* Branch selector */}
               {branches.length > 0 && (
                 <select
+                  aria-label="Branch"
                   value={selectedBranch?.id || ""}
                   onChange={(e) => {
-                    const b = branches.find(
-                      (b: any) => b.id === Number(e.target.value),
-                    );
+                    const b = branches.find((b: any) => b.id === Number(e.target.value));
                     if (b) dispatch(setSelectedBranch(b));
                   }}
-                  className="flex min-w-[90px] max-w-[130px] cursor-pointer appearance-none rounded-xl border border-white/20 bg-white/15 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-xl outline-none transition hover:bg-white/20 focus:border-white/40"
+                  className="min-w-[90px] max-w-[140px] cursor-pointer appearance-none rounded-md border border-white/25 bg-white/10 py-1 pl-2 pr-7 text-[11px] font-semibold text-white outline-none transition hover:bg-white/20 focus:border-white/50"
                   style={{
                     backgroundImage:
                       "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='white' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E\")",
                     backgroundRepeat: "no-repeat",
-                    backgroundPosition: "right 8px center",
+                    backgroundPosition: "right 6px center",
                     backgroundSize: "12px",
-                    paddingRight: "28px",
                   }}
                 >
                   {branches.map((b: any) => (
-                    <option
-                      key={b.id}
-                      value={b.id}
-                      className="bg-white text-gray-900"
-                    >
+                    <option key={b.id} value={b.id} className="bg-white text-gray-900">
                       {b.name}
                     </option>
                   ))}
                 </select>
               )}
+
               {/* Download Report */}
               <button
                 onClick={handleDownload}
                 disabled={downloading}
-                title="Download full report as Excel"
-                className="flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-xl transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-60"
+                title="Download full report"
+                className="flex items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {downloading ? (
                   <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
@@ -480,40 +508,37 @@ function DashboardShell() {
                   <ArrowDownTrayIcon className="h-3.5 w-3.5" />
                 )}
                 <span className="hidden lg:inline">
-                  {downloading ? "Generating..." : "Export"}
+                  {downloading ? "Generating…" : "Export"}
                 </span>
               </button>
 
-              {/* Quest log — progress ring + opens the Getting Started drawer */}
-              <QuestLauncher />
+              {/* Guide — progress ring + opens the Getting Started drawer */}
+              <GuideLauncher />
 
               <button
                 aria-label="Notifications"
-                className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-white/20 lg:h-7 lg:w-7"
+                className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white transition hover:bg-white/20"
               >
                 <BellIcon className="h-4 w-4" />
               </button>
+
               <Menu as="div" className="relative">
-                <MenuButton className="flex items-center gap-1.5 rounded-xl bg-white/10 px-2 py-1 transition hover:bg-white/20">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white/30 text-[10px] font-black text-white">
+                <MenuButton className="flex items-center gap-1.5 rounded-md bg-white/10 px-1.5 py-1 transition hover:bg-white/20">
+                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white/30 text-[10px] font-bold text-white">
                     {user?.name?.charAt(0)?.toUpperCase() || "U"}
                   </div>
                   <ChevronDownIcon className="h-3 w-3 text-white/70" />
                 </MenuButton>
-                <MenuItems className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-gray-200/80">
-                  <div className="border-b border-gray-100 px-4 py-3">
-                    <p className="text-[13px] font-bold text-gray-900">
-                      {user?.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-gray-400">
-                      {user?.email}
-                    </p>
+                <MenuItems className="absolute right-0 top-full z-50 mt-1.5 w-56 overflow-hidden border border-gray-200 bg-white shadow-lg">
+                  <div className="border-b border-gray-100 px-3 py-2">
+                    <p className="text-[12px] font-bold text-gray-900">{user?.name}</p>
+                    <p className="truncate text-[11px] text-gray-400">{user?.email}</p>
                   </div>
-                  <div className="py-1.5">
+                  <div className="py-1">
                     <MenuItem>
                       <button
                         onClick={() => navigate("/dashboard/settings")}
-                        className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] text-gray-700 transition hover:bg-gray-50"
+                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[12px] text-gray-700 transition hover:bg-gray-50"
                       >
                         <Cog6ToothIcon className="h-4 w-4 text-gray-400" />
                         Account Settings
@@ -525,7 +550,7 @@ function DashboardShell() {
                       <MenuItem>
                         <button
                           onClick={() => onboarding.showGuide()}
-                          className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] text-gray-700 transition hover:bg-gray-50"
+                          className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[12px] text-gray-700 transition hover:bg-gray-50"
                         >
                           <MapIcon className="h-4 w-4 text-gray-400" />
                           Getting Started guide
@@ -539,7 +564,7 @@ function DashboardShell() {
                           localStorage.clear();
                           window.location.href = "/login";
                         }}
-                        className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] font-semibold text-red-600 transition hover:bg-[#b10000] hover:text-white"
+                        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[12px] font-semibold text-red-600 transition hover:bg-red-50"
                       >
                         <XMarkIcon className="h-4 w-4" />
                         Sign Out
@@ -554,14 +579,14 @@ function DashboardShell() {
 
         {/* PAGE CONTENT */}
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-gray-100 px-3 py-3 sm:px-4">
-          {/* Steps for the quest being followed on this page (from ?quest=) */}
-          <QuestCoachmark />
+          {/* Steps for the task being followed on this page (from ?task=) */}
+          <TaskTracker />
           <Outlet />
         </main>
       </div>
 
-      {/* Portalled overlays: the quest log and the first-run tutorial */}
-      <QuestDrawer />
+      {/* Portalled overlays: the guide and the first-run tutorial */}
+      <GuideDrawer />
       <WelcomeTour />
     </div>
   );

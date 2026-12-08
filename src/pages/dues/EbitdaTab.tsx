@@ -72,7 +72,7 @@ export default function EbitdaTab({ month, year }: EbitdaTabProps) {
   ) as [string, number][];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {error && (
         <Alert variant="danger" title="Couldn't load the EBITDA summary">
           Something went wrong fetching this month's EBITDA metrics.
@@ -85,7 +85,7 @@ export default function EbitdaTab({ month, year }: EbitdaTabProps) {
           description="The finance module hasn't returned any figures for this month yet."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {numericEntries.map(([key, value]) => (
             <MetricCard
               key={key}

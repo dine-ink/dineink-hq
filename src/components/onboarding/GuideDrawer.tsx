@@ -18,26 +18,39 @@ import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import { Button } from "@/design/components/buttons";
 import { IconButton } from "@/design/components/buttons/IconButton";
 import { useOnboarding } from "./OnboardingProvider";
-import type { LevelProgress, QuestStatus } from "./quests";
+import type { ChapterProgress, TaskKind, TaskStatus } from "./tasks";
+
+/** How each kind of task is labelled in the list — Do, Discover, Learn. */
+const KIND_CHIP: Record<TaskKind, { label: string; className: string }> = {
+  data: { label: "Setup", className: "bg-primary-50 text-primary-700" },
+  visit: { label: "Explore", className: "bg-info-50 text-info-700" },
+  lesson: { label: "Learn", className: "bg-secondary-50 text-secondary-700" },
+};
+
+const GO_LABEL: Record<TaskKind, string> = {
+  data: "Start task",
+  visit: "Take me there",
+  lesson: "Open the lesson",
+};
 
 /**
- * The quest log: every level and every quest, with what each is for, how to
+ * The guide: every chapter and every task, with what each is for, how to
  * do it, and a Go button that opens the page with the steps pinned at the top.
  *
  * A slide-over rather than a page so it can be opened from anywhere and closed
- * without losing your place. The level you are working on starts expanded;
+ * without losing your place. The chapter you are working on starts expanded;
  * the others fold to a header so the list reads as a path, not a wall.
  */
-export function QuestDrawer() {
+export function GuideDrawer() {
   const ctx = useOnboarding();
   if (!ctx || !ctx.visible) return null;
-  return <QuestDrawerPanel />;
+  return <GuideDrawerPanel />;
 }
 
-function QuestDrawerPanel() {
+function GuideDrawerPanel() {
   const ctx = useOnboarding()!;
-  const { progress, drawerOpen, closeDrawer, goToQuest, hideGuide, replayTour } = ctx;
-  const done = progress.quests.filter((q) => q.done === true).length;
+  const { progress, drawerOpen, closeDrawer, goToTask, hideGuide, replayTour } = ctx;
+  const done = progress.tasks.filter((q) => q.done === true).length;
 
   return (
     <Transition show={drawerOpen} as={Fragment}>
@@ -70,23 +83,23 @@ function QuestDrawerPanel() {
                 <div className="relative flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-red-200">
-                      Quest log
+                      Guide
                     </p>
                     <DialogTitle className="mt-0.5 text-[18px] font-black tracking-tight">
-                      {progress.allComplete ? "All quests complete" : "Getting started"}
+                      {progress.allComplete ? "All tasks complete" : "Getting started"}
                     </DialogTitle>
                     <p className="mt-0.5 text-[12px] text-red-100">
-                      Rank: <span className="font-bold text-white">{progress.rank}</span>
-                      {progress.currentLevel && (
+                      Badge: <span className="font-bold text-white">{progress.badge}</span>
+                      {progress.currentChapter && (
                         <>
-                          {" · "}Level {progress.currentLevel.id} of {progress.levels.length}
+                          {" · "}Chapter {progress.currentChapter.id} of {progress.chapters.length}
                         </>
                       )}
                     </p>
                   </div>
                   <IconButton
                     icon={<XMarkIcon className="h-4 w-4" />}
-                    aria-label="Close quest log"
+                    aria-label="Close guide"
                     onClick={closeDrawer}
                     variant="ghost"
                     className="!text-white hover:!bg-white/15"
@@ -95,14 +108,14 @@ function QuestDrawerPanel() {
                 <div className="relative mt-4">
                   <div className="flex items-baseline justify-between text-[11px]">
                     <span className="font-semibold text-red-100">
-                      {done} of {progress.quests.length} quests
+                      {done} of {progress.tasks.length} tasks
                     </span>
                     <span className="font-bold">
-                      {progress.xpEarned} / {progress.xpTotal} XP
+                      {progress.pointsEarned} / {progress.pointsTotal} pts
                     </span>
                   </div>
                   <div
-                    className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/20"
+                    className="mt-1.5 h-2 overflow-hidden bg-white/20"
                     role="progressbar"
                     aria-valuenow={progress.percent}
                     aria-valuemin={0}
@@ -110,14 +123,14 @@ function QuestDrawerPanel() {
                     aria-label="Setup progress"
                   >
                     <div
-                      className="h-full rounded-full bg-white transition-all duration-500"
+                      className="h-full bg-white transition-all duration-500"
                       style={{ width: `${progress.percent}%` }}
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Levels */}
+              {/* Chapters */}
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
                 {progress.allComplete && (
                   <div className="mb-4 flex items-start gap-3 rounded-xl border border-success-200 bg-success-50 p-4">
@@ -132,12 +145,12 @@ function QuestDrawerPanel() {
                   </div>
                 )}
                 <div className="space-y-3">
-                  {progress.levels.map((level) => (
-                    <LevelSection
-                      key={level.id}
-                      level={level}
-                      defaultOpen={progress.currentLevel?.id === level.id}
-                      onGo={goToQuest}
+                  {progress.chapters.map((chapter) => (
+                    <ChapterSection
+                      key={chapter.id}
+                      chapter={chapter}
+                      defaultOpen={progress.currentChapter?.id === chapter.id}
+                      onGo={goToTask}
                     />
                   ))}
                 </div>
@@ -160,30 +173,30 @@ function QuestDrawerPanel() {
   );
 }
 
-function LevelSection({
-  level,
+function ChapterSection({
+  chapter,
   defaultOpen,
   onGo,
 }: {
-  level: LevelProgress;
+  chapter: ChapterProgress;
   defaultOpen: boolean;
-  onGo: (quest: QuestStatus) => void;
+  onGo: (task: TaskStatus) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  // Follow the current level as it moves: finishing Level 1 opens Level 2.
+  // Follow the current chapter as it moves: finishing Chapter 1 opens Chapter 2.
   useEffect(() => {
     if (defaultOpen) setOpen(true);
   }, [defaultOpen]);
 
-  const badge = level.complete ? (
+  const badge = chapter.complete ? (
     <CheckCircleIcon className="h-6 w-6 text-success-600" aria-hidden="true" />
   ) : (
     <span
       className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${
-        level.unlocked ? "bg-primary-600 text-white" : "bg-gray-200 text-gray-500"
+        chapter.unlocked ? "bg-primary-600 text-white" : "bg-gray-200 text-gray-500"
       }`}
     >
-      {level.unlocked ? level.id : <LockClosedIcon className="h-3 w-3" aria-hidden="true" />}
+      {chapter.unlocked ? chapter.id : <LockClosedIcon className="h-3 w-3" aria-hidden="true" />}
     </span>
   );
 
@@ -198,14 +211,14 @@ function LevelSection({
         {badge}
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-bold text-gray-900">
-            Level {level.id}: {level.name}
+            Chapter {chapter.id}: {chapter.name}
           </p>
           <p className="truncate text-[11px] text-gray-500">
-            {level.complete
-              ? `Complete — rank earned: ${level.rank}`
-              : level.unlocked
-                ? `${level.doneCount} of ${level.total} done · earns ${level.rank}`
-                : `Finish Level ${level.id - 1} to unlock · earns ${level.rank}`}
+            {chapter.complete
+              ? `Complete — badge earned: ${chapter.badge}`
+              : chapter.unlocked
+                ? `${chapter.doneCount} of ${chapter.total} done · earns ${chapter.badge}`
+                : `Finish Chapter ${chapter.id - 1} to unlock · earns ${chapter.badge}`}
           </p>
         </div>
         <ChevronDownIcon
@@ -215,10 +228,10 @@ function LevelSection({
       </button>
       {open && (
         <div className="border-t border-gray-100">
-          <p className="px-3 pt-2.5 text-[11px] leading-5 text-gray-500">{level.blurb}</p>
+          <p className="px-3 pt-2.5 text-[11px] leading-5 text-gray-500">{chapter.blurb}</p>
           <ul className="divide-y divide-gray-100">
-            {level.quests.map((quest) => (
-              <QuestRow key={quest.id} quest={quest} onGo={onGo} />
+            {chapter.tasks.map((task) => (
+              <TaskRow key={task.id} task={task} onGo={onGo} />
             ))}
           </ul>
         </div>
@@ -227,9 +240,9 @@ function LevelSection({
   );
 }
 
-function QuestRow({ quest, onGo }: { quest: QuestStatus; onGo: (q: QuestStatus) => void }) {
+function TaskRow({ task, onGo }: { task: TaskStatus; onGo: (q: TaskStatus) => void }) {
   const [expanded, setExpanded] = useState(false);
-  const done = quest.done === true;
+  const done = task.done === true;
 
   return (
     <li className={done ? "bg-success-50/40" : ""}>
@@ -250,31 +263,36 @@ function QuestRow({ quest, onGo }: { quest: QuestStatus; onGo: (q: QuestStatus) 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <p
-              className={`text-[13px] font-semibold ${done ? "text-gray-500 line-through decoration-gray-300" : "text-gray-900"}`}
+              className={`flex min-w-0 items-center gap-1.5 text-[13px] font-semibold ${done ? "text-gray-500 line-through decoration-gray-300" : "text-gray-900"}`}
             >
-              {quest.title}
+              <span
+                className={`shrink-0 rounded px-1 py-px text-[9px] font-bold uppercase tracking-wide no-underline ${KIND_CHIP[task.kind].className}`}
+              >
+                {KIND_CHIP[task.kind].label}
+              </span>
+              <span className="truncate">{task.title}</span>
             </p>
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              className={`shrink-0 px-2 py-0.5 text-[10px] font-bold ${
                 done ? "bg-success-100 text-success-700" : "bg-primary-50 text-primary-700"
               }`}
             >
-              +{quest.xp} XP
+              +{task.points} pts
             </span>
           </div>
-          {!expanded && <p className="mt-0.5 line-clamp-2 text-[11px] text-gray-500">{quest.summary}</p>}
-          {!done && quest.tally && quest.tally.current > 0 && (
+          {!expanded && <p className="mt-0.5 line-clamp-2 text-[11px] text-gray-500">{task.summary}</p>}
+          {!done && task.tally && task.tally.current > 0 && (
             <p className="mt-1 text-[10px] font-bold text-warning-700">
-              {quest.tally.current} of {quest.tally.target} {quest.tally.noun}
+              {task.tally.current} of {task.tally.target} {task.tally.noun}
             </p>
           )}
         </div>
       </button>
       {expanded && (
         <div className="px-3 pb-3 pl-11">
-          <p className="text-[11px] leading-5 text-gray-600">{quest.summary}</p>
+          <p className="text-[11px] leading-5 text-gray-600">{task.summary}</p>
           <ol className="mt-2 space-y-1">
-            {quest.steps.map((step, i) => (
+            {task.steps.map((step, i) => (
               <li key={i} className="flex gap-2 text-[11px] leading-5 text-gray-700">
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[9px] font-bold text-gray-600">
                   {i + 1}
@@ -288,9 +306,9 @@ function QuestRow({ quest, onGo }: { quest: QuestStatus; onGo: (q: QuestStatus) 
             variant={done ? "outline" : "primary"}
             className="mt-3"
             rightIcon={<ArrowRightIcon className="h-3.5 w-3.5" />}
-            onClick={() => onGo(quest)}
+            onClick={() => onGo(task)}
           >
-            {done ? "Open page" : quest.kind === "visit" ? "Take me there" : "Start quest"}
+            {done ? "Open page" : GO_LABEL[task.kind]}
           </Button>
         </div>
       )}
@@ -298,4 +316,4 @@ function QuestRow({ quest, onGo }: { quest: QuestStatus; onGo: (q: QuestStatus) 
   );
 }
 
-export default QuestDrawer;
+export default GuideDrawer;

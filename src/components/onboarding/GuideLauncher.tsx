@@ -2,21 +2,21 @@ import { MapIcon, TrophyIcon } from "@heroicons/react/24/outline";
 import { useOnboarding } from "./OnboardingProvider";
 
 /**
- * The header button that opens the quest log — the game's "press J for
- * quests". A thin progress ring wraps the icon so the owner can see how far
+ * The header button that opens the guide — the game's "press J for
+ * tasks". A thin progress ring wraps the icon so the owner can see how far
  * along setup is from any page without opening anything.
  *
  * Lives in the top bar rather than as a floating button: the toast stack
  * already owns the bottom-right corner, and on a phone a floating button sits
  * over whatever table the person is trying to read.
  */
-export function QuestLauncher() {
+export function GuideLauncher() {
   const ctx = useOnboarding();
   if (!ctx || !ctx.visible) return null;
 
   const { progress, openDrawer } = ctx;
-  const done = progress.quests.filter((q) => q.done === true).length;
-  const total = progress.quests.length;
+  const done = progress.tasks.filter((q) => q.done === true).length;
+  const total = progress.tasks.length;
   const Icon = progress.allComplete ? TrophyIcon : MapIcon;
 
   // SVG ring: r=11 → circumference ≈ 69.1
@@ -28,7 +28,7 @@ export function QuestLauncher() {
     <button
       type="button"
       onClick={openDrawer}
-      aria-label={`Open quest log, ${done} of ${total} quests complete`}
+      aria-label={`Open the guide, ${done} of ${total} tasks complete`}
       title="Getting Started guide"
       className="group flex h-8 items-center gap-1.5 rounded-xl bg-white/10 px-1.5 text-white transition hover:bg-white/20 lg:h-7"
     >
@@ -57,4 +57,4 @@ export function QuestLauncher() {
   );
 }
 
-export default QuestLauncher;
+export default GuideLauncher;

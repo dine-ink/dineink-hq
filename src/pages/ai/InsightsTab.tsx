@@ -1,15 +1,23 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAppSelector } from "@/store";
 import { useGetAiInsightsQuery } from "@/store/api/aiApi";
-import { CATEGORY_OPTIONS, PERIOD_OPTIONS } from "./aiCategories";
+import { CATEGORY_OPTIONS, SEVERITY_RANK, SEVERITY_STYLES } from "./aiCategories";
 import InsightCard from "./InsightCard";
+import { EmptyState, Panel, SkeletonRows, Tally } from "@/components/common/dashboardUi";
+import { LightBulbIcon } from "@heroicons/react/24/outline";
 
-export default function InsightsTab() {
+const SEVERITY_ORDER = ["critical", "high", "medium", "low", "info"];
+
+export default function InsightsTab({
+  scope,
+  period,
+}: {
+  scope: "branch" | "restaurant";
+  period: string;
+}) {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
 
-  const [scope, setScope] = useState<"branch" | "restaurant">("branch");
-  const [period, setPeriod] = useState("currentMonth");
   const [category, setCategory] = useState("all");
 
   // Each of these is a model call on the server, so the cache is not just a
@@ -24,52 +32,99 @@ export default function InsightsTab() {
     { skip: !user?.restaurantId },
   );
 
-  const filtered = category === "all" ? insights : insights.filter((i) => i.category === category);
-  const counts: Record<string, number> = { all: insights.length };
-  for (const opt of CATEGORY_OPTIONS) if (opt.key !== "all") counts[opt.key] = insights.filter((i) => i.category === opt.key).length;
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: insights.length };
+    for (const opt of CATEGORY_OPTIONS) {
+      if (opt.key !== "all") c[opt.key] = insights.filter((i) => i.category === opt.key).length;
+    }
+    return c;
+  }, [insights]);
+
+  const severityCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const i of insights) c[i.severity] = (c[i.severity] ?? 0) + 1;
+    return c;
+  }, [insights]);
+
+  /**
+   * Sorted by severity: the engines emit in their own order, which put an
+   * informational note above a critical risk often enough that the list had to
+   * be read end to end before you knew what mattered.
+   */
+  const filtered = useMemo(() => {
+    const list = category === "all" ? insights : insights.filter((i) => i.category === category);
+    return [...list].sort(
+      (a, b) => (SEVERITY_RANK[a.severity] ?? 99) - (SEVERITY_RANK[b.severity] ?? 99),
+    );
+  }, [insights, category]);
+
+  const activeLabel = CATEGORY_OPTIONS.find((c) => c.key === category)?.label.toLowerCase();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl bg-gray-100 p-1">
-            <button type="button" onClick={() => setScope("branch")} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "branch" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
-              {selectedBranch?.name || "This Branch"}
-            </button>
-            <button type="button" onClick={() => setScope("restaurant")} className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${scope === "restaurant" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
-              Entire Restaurant
-            </button>
+    <div className="space-y-2">
+      {/* TOOLBAR — category filter and the severity mix on one line. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-1">
+          {CATEGORY_OPTIONS.map((opt) => {
+            const count = counts[opt.key] ?? 0;
+            const active = category === opt.key;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setCategory(opt.key)}
+                disabled={count === 0 && opt.key !== "all"}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active
+                    ? "border-[#b10000] bg-[#b10000] text-white"
+                    : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                {opt.label}
+                <span className={`tabular-nums ${active ? "text-white/70" : "text-gray-400"}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {!loading && insights.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {SEVERITY_ORDER.filter((s) => severityCounts[s]).map((s) => (
+              <span key={s} className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+                <span className={`h-1.5 w-1.5 rounded-full ${SEVERITY_STYLES[s].rail}`} />
+                <span className="capitalize">{s}</span>
+                <span className="font-bold tabular-nums text-gray-700">{severityCounts[s]}</span>
+              </span>
+            ))}
           </div>
-          <select value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-[12px] font-semibold text-gray-700 outline-none">
-            {PERIOD_OPTIONS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-        </div>
+        )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {CATEGORY_OPTIONS.map((opt) => (
-          <button
-            key={opt.key}
-            type="button"
-            onClick={() => setCategory(opt.key)}
-            className={`rounded-xl px-3 py-1.5 text-[12px] font-semibold transition ${category === opt.key ? "bg-[#b10000] text-white shadow-sm" : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
-          >
-            {opt.label} <span className="opacity-70">({counts[opt.key] ?? 0})</span>
-          </button>
-        ))}
-      </div>
+      <Panel
+        title={category === "all" ? "All Insights" : (activeLabel ?? "Insights")}
+        icon={LightBulbIcon}
+        trailing={!loading && filtered.length > 0 ? <Tally>{filtered.length}</Tally> : undefined}
+      >
+        {loading && <SkeletonRows count={6} />}
 
-      {loading && <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">Analysing…</div>}
+        {!loading && insights.length === 0 && (
+          <EmptyState title="Nothing flagged for this scope and period yet." />
+        )}
 
-      {!loading && filtered.length === 0 && (
-        <div className="flex h-24 items-center justify-center text-[12px] text-gray-400">No {category === "all" ? "insights" : CATEGORY_OPTIONS.find((c) => c.key === category)?.label.toLowerCase()} for this scope right now.</div>
-      )}
+        {!loading && insights.length > 0 && filtered.length === 0 && (
+          <EmptyState title={`No ${activeLabel} in this scope.`} />
+        )}
 
-      {!loading && filtered.length > 0 && (
-        <div className="space-y-3">
-          {filtered.map((insight, i) => <InsightCard key={i} insight={insight} />)}
-        </div>
-      )}
+        {!loading && filtered.length > 0 && (
+          <div className="divide-y divide-gray-100">
+            {filtered.map((insight, i) => (
+              <InsightCard key={i} insight={insight} />
+            ))}
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

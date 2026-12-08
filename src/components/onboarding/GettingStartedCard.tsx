@@ -3,12 +3,12 @@ import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import { Button } from "@/design/components/buttons";
 import { useOnboarding } from "./OnboardingProvider";
 
-/** How many upcoming quests the card lists before pointing at the drawer. */
+/** How many upcoming tasks the card lists before pointing at the drawer. */
 const SHOWN = 3;
 
 /**
- * The Dashboard's Getting Started card: current level, XP and the next few
- * quests, each with a Start button. The Dashboard is the page a new owner
+ * The Dashboard's Getting Started card: current chapter, pts and the next few
+ * tasks, each with a Start button. The Dashboard is the page a new owner
  * lands on and the one that looks emptiest before setup, so this is where the
  * path forward has to be.
  *
@@ -19,8 +19,8 @@ export function GettingStartedCard() {
   const ctx = useOnboarding();
   if (!ctx || !ctx.visible) return null;
 
-  const { progress, goToQuest, openDrawer, hideGuide } = ctx;
-  const done = progress.quests.filter((q) => q.done === true).length;
+  const { progress, goToTask, openDrawer, hideGuide } = ctx;
+  const done = progress.tasks.filter((q) => q.done === true).length;
 
   if (progress.allComplete) {
     return (
@@ -28,7 +28,7 @@ export function GettingStartedCard() {
         <TrophyIcon className="h-6 w-6 shrink-0 text-success-600" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-bold text-success-800">
-            Setup complete — you are a {progress.rank}.
+            Setup complete — you are a {progress.badge}.
           </p>
           <p className="text-[11px] text-success-700">
             Every screen now runs on your real costs. The guide stays in the account menu.
@@ -41,8 +41,8 @@ export function GettingStartedCard() {
     );
   }
 
-  const upcoming = progress.quests.filter((q) => q.done === false).slice(0, SHOWN);
-  const level = progress.currentLevel;
+  const upcoming = progress.tasks.filter((q) => q.done === false).slice(0, SHOWN);
+  const chapter = progress.currentChapter;
 
   return (
     <section
@@ -59,18 +59,18 @@ export function GettingStartedCard() {
               <h2 className="text-[14px] font-black tracking-tight text-gray-900">
                 Getting started
               </h2>
-              {level && (
+              {chapter && (
                 <span className="text-[11px] font-semibold text-gray-500">
-                  Level {level.id}: {level.name}
+                  Chapter {chapter.id}: {chapter.name}
                 </span>
               )}
-              <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-700">
-                {progress.rank}
+              <span className="bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-700">
+                {progress.badge}
               </span>
             </div>
             <div className="mt-1.5 flex items-center gap-3">
               <div
-                className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100"
+                className="h-1.5 flex-1 overflow-hidden bg-gray-100"
                 role="progressbar"
                 aria-valuenow={progress.percent}
                 aria-valuemin={0}
@@ -78,26 +78,26 @@ export function GettingStartedCard() {
                 aria-label="Setup progress"
               >
                 <div
-                  className="h-full rounded-full bg-primary-600 transition-all duration-500"
+                  className="h-full bg-primary-600 transition-all duration-500"
                   style={{ width: `${progress.percent}%` }}
                 />
               </div>
               <span className="shrink-0 text-[11px] font-semibold text-gray-600">
-                {done}/{progress.quests.length} quests · {progress.xpEarned} XP
+                {done}/{progress.tasks.length} tasks · {progress.pointsEarned} pts
               </span>
             </div>
           </div>
         </div>
         <Button variant="outline" size="sm" onClick={openDrawer} className="self-start lg:self-auto">
-          Open quest log
+          Open the guide
         </Button>
       </div>
 
       {upcoming.length > 0 && (
         <ul className="grid gap-2 border-t border-gray-100 bg-gray-50/60 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
-          {upcoming.map((quest, i) => (
+          {upcoming.map((task, i) => (
             <li
-              key={quest.id}
+              key={task.id}
               className="flex items-start gap-2.5 rounded-lg border border-gray-200 bg-white px-3 py-2.5"
             >
               <span
@@ -110,23 +110,27 @@ export function GettingStartedCard() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[12px] font-bold text-gray-900">{quest.title}</p>
-                  <span className="shrink-0 text-[10px] font-bold text-primary-700">+{quest.xp} XP</span>
+                  <p className="truncate text-[12px] font-bold text-gray-900">{task.title}</p>
+                  <span className="shrink-0 text-[10px] font-bold text-primary-700">+{task.points} pts</span>
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-gray-500">
-                  {quest.summary}
+                  {task.summary}
                 </p>
-                {quest.tally && quest.tally.current > 0 && (
+                {task.tally && task.tally.current > 0 && (
                   <p className="mt-1 text-[10px] font-bold text-warning-700">
-                    {quest.tally.current} of {quest.tally.target} {quest.tally.noun} so far
+                    {task.tally.current} of {task.tally.target} {task.tally.noun} so far
                   </p>
                 )}
                 <button
                   type="button"
-                  onClick={() => goToQuest(quest)}
+                  onClick={() => goToTask(task)}
                   className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-primary-700 hover:underline"
                 >
-                  {quest.kind === "visit" ? "Take me there" : "Start quest"}
+                  {task.kind === "visit"
+                    ? "Take me there"
+                    : task.kind === "lesson"
+                      ? "Open the lesson"
+                      : "Start task"}
                   <ArrowRightIcon className="h-3 w-3" aria-hidden="true" />
                 </button>
               </div>
@@ -137,7 +141,7 @@ export function GettingStartedCard() {
       {progress.ready && upcoming.length === 0 && (
         <p className="flex items-center gap-2 border-t border-gray-100 px-4 py-2.5 text-[11px] text-gray-500">
           <CheckCircleIcon className="h-4 w-4 text-success-600" aria-hidden="true" />
-          Everything in reach is done; open the quest log for the rest.
+          Everything in reach is done; open the guide for the rest.
         </p>
       )}
     </section>

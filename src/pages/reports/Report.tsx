@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTabParam } from "@/hooks/useTabParam";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   useGetDashboardOverviewQuery,
@@ -35,6 +36,8 @@ import {
 } from "recharts";
 import { chartPalette } from "@/design";
 import MobileTableCards from "@/components/common/MobileTableCards";
+import { Skeleton } from "@/components/common/dashboardUi";
+import { DocumentChartBarIcon } from "@heroicons/react/24/outline";
 import ProfitLossTab from "./tabs/ProfitLossTab";
 import TaxReportTab from "./tabs/TaxReportTab";
 import SalesAnalyticsTab from "./tabs/SalesAnalyticsTab";
@@ -83,7 +86,7 @@ export default function Report() {
   const { selectedBranch } = useAppSelector((s) => s.branch);
   const { user } = useAppSelector((s) => s.auth);
 
-  const [activeTab, setActiveTab] = useState("P&L Statement");
+  const [activeTab, setActiveTab] = useTabParam(reportTabs, "P&L Statement");
 
   /**
    * Nine requests that used to be one `Promise.all` feeding nine pieces of
@@ -232,81 +235,98 @@ export default function Report() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-red-500" />
-          <p className="text-[12px] text-gray-500">Loading reports...</p>
+      <div className="space-y-2">
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-8 w-full" />
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
         </div>
+        <Skeleton className="h-72 w-full" />
+        <span className="sr-only">Loading reports...</span>
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
-      <div className="mx-auto flex flex-col gap-3">
-        {/* HEADER */}
-        <div className="relative overflow-hidden rounded-md border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-red-100/40 blur-3xl" />
-          <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-gray-900 sm:text-xl">
-                Financial Reports
-              </h1>
-              {/* The strap line and date both repeat below on mobile — the
-                  picker bar already shows the range. */}
-              <p className="mt-0.5 hidden text-[13px] text-gray-500 sm:block">
-                P&L, tax, expenses and sales analytics
-              </p>
+    <main className="flex flex-col overflow-hidden bg-[#f5f6fa]">
+      <div className="mx-auto flex h-full w-full flex-col gap-2 overflow-hidden">
+        <div className="border border-gray-200 bg-white">
+          <div className="flex flex-col gap-2 px-3 py-2.5 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#b10000]">
+                <DocumentChartBarIcon className="h-4 w-4 text-white" />
+              </div>
+              <div>
+                <h1 className="text-[17px] font-bold leading-tight tracking-tight text-gray-900">
+                  Financial Reports
+                </h1>
+                <p className="text-[11px] leading-tight text-gray-500">
+                  P&amp;L, tax, expenses and sales analytics
+                </p>
+              </div>
             </div>
-            <p className="hidden text-[11px] text-gray-400 sm:block">
+            <p className="hidden text-[11px] tabular-nums text-gray-500 sm:block">
               {from} → {to}
             </p>
           </div>
-        </div>
 
-        {/* TABS — mobile: one sticky grouped picker. Desktop: the pill row. */}
-        <div className="sticky top-0 z-30 -mx-3 flex items-center gap-2 border-b border-gray-200 bg-white/95 px-3 py-2 backdrop-blur lg:hidden">
-          <label htmlFor="report-picker" className="sr-only">
-            Choose a report
-          </label>
-          <select
-            id="report-picker"
-            value={activeTab}
-            onChange={(e) => setActiveTab(e.target.value)}
-            className="h-10 min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 font-semibold text-gray-900 outline-none focus:border-red-300 focus:ring-2 focus:ring-red-100"
-          >
-            {REPORT_TAB_GROUPS.map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.tabs.map((tab) => (
-                  <option key={tab} value={tab}>
-                    {tab}
-                  </option>
+          {/* Twelve pills wrap to six rows on a 375px screen — ~268px of
+              navigation before any report — so phones get the grouped select
+              and desktop gets the pill row. Both stay mounted; CSS picks. */}
+          <div className="border-t border-gray-200 bg-gray-50 px-3 py-1.5">
+            <div className="lg:hidden">
+              <label htmlFor="report-picker" className="sr-only">
+                Choose a report
+              </label>
+              <select
+                id="report-picker"
+                value={activeTab}
+                onChange={(e) => setActiveTab(e.target.value)}
+                className="h-9 w-full border border-gray-200 bg-white px-2 text-[12px] font-semibold text-gray-900 outline-none focus:border-[#b10000]"
+              >
+                {REPORT_TAB_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.tabs.map((tab) => (
+                      <option key={tab} value={tab}>
+                        {tab}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
-              </optgroup>
-            ))}
-          </select>
-          <span className="shrink-0 text-[10px] leading-tight text-gray-400">
-            {from}
-            <br />
-            {to}
-          </span>
+              </select>
+            </div>
+
+            {/* Grouped on desktop too, so twelve reports read as four families
+                rather than one undifferentiated row of pills. */}
+            <div className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 lg:flex">
+              {REPORT_TAB_GROUPS.map((group) => (
+                <div key={group.label} className="flex items-center gap-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-wide text-gray-400">
+                    {group.label}
+                  </span>
+                  {group.tabs.map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setActiveTab(tab)}
+                      aria-current={activeTab === tab ? "page" : undefined}
+                      className={`border px-2 py-1 text-[11px] font-semibold transition ${
+                        activeTab === tab
+                          ? "border-[#b10000] bg-[#b10000] text-white"
+                          : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="hidden flex-wrap gap-2 lg:flex">
-          {reportTabs.map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`rounded-xl px-4 py-2 text-[12px] font-semibold transition-all ${
-                activeTab === tab
-                  ? "bg-[#b10000] text-white shadow-sm"
-                  : "border border-gray-200 bg-white text-gray-600 hover:bg-[#b10000]/10 hover:text-[#b10000]"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto border border-gray-200 bg-white p-3">
 
         {/* ===== P&L STATEMENT ===== */}
         {activeTab === "P&L Statement" && (
@@ -369,6 +389,7 @@ export default function Report() {
         {activeTab === "Revenue Forecast" && (
           <RevenueForecastTab forecastData={forecastData} />
         )}
+        </div>
       </div>
     </main>
   );

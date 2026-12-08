@@ -202,9 +202,9 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
   return (
     <div className="space-y-6">
       {/* ===== BEST SELLERS (ranked by qty, with food cost% + margin) ===== */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="px-4 py-3">
-          <h3 className="text-[15px] font-bold text-gray-900">
+      <div className="overflow-hidden border border-gray-200 bg-white">
+        <div className="px-3 py-2">
+          <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
             Best Sellers
           </h3>
           <p className="mt-0.5 text-[11px] text-gray-500">
@@ -263,7 +263,7 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
                   </td>
                   <td className="px-3 py-2">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${item.margin >= 60 ? "bg-emerald-100 text-emerald-700" : item.margin >= 40 ? "bg-orange-100 text-orange-700" : "bg-red-100 text-red-700"}`}
+                      className={`px-2 py-0.5 text-[10px] font-bold ${item.margin >= 60 ? "bg-emerald-100 text-emerald-700" : item.margin >= 40 ? "bg-orange-100 text-orange-700" : "bg-red-100 text-red-700"}`}
                     >
                       {item.margin.toFixed(1)}%
                     </span>
@@ -350,9 +350,9 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
           },
         ];
         return (
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="px-4 py-3">
-              <h3 className="text-[15px] font-bold text-gray-900">
+          <div className="overflow-hidden border border-gray-200 bg-white">
+            <div className="px-3 py-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                 Compare Dishes
               </h3>
               <p className="mt-0.5 text-[11px] text-gray-500">
@@ -360,11 +360,11 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
                 one on cost, price and margin
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-3 px-4 pb-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 px-4 pb-4 sm:grid-cols-2">
               <select
                 value={compareDishAId}
                 onChange={(e) => setCompareDishAId(e.target.value)}
-                className="h-9 rounded-xl border border-gray-200 bg-white px-3 text-[12px] font-medium text-gray-700 outline-none"
+                className="h-9 border border-gray-200 bg-white px-3 text-[12px] font-medium text-gray-700 outline-none"
               >
                 <option value="">Select existing dish…</option>
                 {itemsWithCost.map((i: any) => (
@@ -376,7 +376,7 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
               <select
                 value={compareDishBId}
                 onChange={(e) => setCompareDishBId(e.target.value)}
-                className="h-9 rounded-xl border border-gray-200 bg-white px-3 text-[12px] font-medium text-gray-700 outline-none"
+                className="h-9 border border-gray-200 bg-white px-3 text-[12px] font-medium text-gray-700 outline-none"
               >
                 <option value="">Select alternate dish…</option>
                 {itemsWithCost.map((i: any) => (
@@ -442,10 +442,10 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
           .sort((a, b) => b.qty - a.qty)
           .slice(0, 10);
         return (
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+          <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Menu Split — Price High
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -495,9 +495,9 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              <div className="px-4 py-3">
-                <h3 className="text-[15px] font-bold text-gray-900">
+            <div className="overflow-hidden border border-gray-200 bg-white">
+              <div className="px-3 py-2">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                   Menu Split — Usage High
                 </h3>
                 <p className="mt-0.5 text-[11px] text-gray-500">
@@ -551,10 +551,10 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
       })()}
 
       {/* ===== PROFITABILITY RANKINGS ===== */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="px-4 py-3">
-            <h3 className="text-[15px] font-bold text-gray-900">
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
+        <div className="overflow-hidden border border-gray-200 bg-white">
+          <div className="px-3 py-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
               Most Profitable Dishes — All Menu
             </h3>
             <p className="mt-0.5 text-[11px] text-gray-500">
@@ -595,7 +595,7 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
                         {item.category?.name || "—"}
                       </td>
                       <td className="px-3 py-2">
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                        <span className="bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                           {item.margin.toFixed(1)}%
                         </span>
                       </td>
@@ -618,9 +618,9 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="px-4 py-3">
-            <h3 className="text-[15px] font-bold text-gray-900">
+        <div className="overflow-hidden border border-gray-200 bg-white">
+          <div className="px-3 py-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
               Category Food Cost &amp; Profitability
             </h3>
             <p className="mt-0.5 text-[11px] text-gray-500">
@@ -666,7 +666,7 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
                     </td>
                     <td className="px-3 py-2">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${cat.avgMargin >= 60 ? "bg-emerald-100 text-emerald-700" : cat.avgMargin >= 40 ? "bg-orange-100 text-orange-700" : "bg-red-100 text-red-700"}`}
+                        className={`px-2 py-0.5 text-[10px] font-bold ${cat.avgMargin >= 60 ? "bg-emerald-100 text-emerald-700" : cat.avgMargin >= 40 ? "bg-orange-100 text-orange-700" : "bg-red-100 text-red-700"}`}
                       >
                         {cat.avgMargin.toFixed(1)}%
                       </span>
@@ -693,7 +693,7 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {[
           {
             label: "Stars",
@@ -723,10 +723,10 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
         ].map((k) => (
           <div
             key={k.label}
-            className={`rounded-xl border p-4 ${k.color.split(" ").slice(0, 2).join(" ")}`}
+            className={`border p-4 ${k.color.split(" ").slice(0, 2).join(" ")}`}
           >
             <p
-              className={`text-[22px] font-black ${k.color.split(" ")[2]}`}
+              className={`text-[17px] font-black ${k.color.split(" ")[2]}`}
             >
               {k.count}
             </p>
@@ -739,7 +739,7 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         {(Object.entries(quadrants) as [string, any[]][]).map(
           ([label, items]) => {
             const colors: Record<string, string> = {
@@ -759,11 +759,11 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
             return (
               <div
                 key={label}
-                className={`overflow-hidden rounded-xl border ${colors[label]} shadow-sm`}
+                className={`overflow-hidden border ${colors[label]}`}
               >
-                <div className="flex items-center gap-3 px-4 py-3">
+                <div className="flex items-center gap-2 px-3 py-2">
                   <div>
-                    <h3 className="text-[15px] font-bold text-gray-900">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-600">
                       {label}s ({items.length})
                     </h3>
                     <p className="mt-0.5 text-[11px] text-gray-500">
@@ -822,7 +822,7 @@ export default function MenuEngineeringTab({ bills, menuItems }: MenuEngineering
                           </td>
                           <td className="px-3 py-2">
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${item.margin >= 60 ? "bg-emerald-100 text-emerald-700" : item.margin >= 40 ? "bg-orange-100 text-orange-700" : "bg-red-100 text-red-700"}`}
+                              className={`px-2 py-0.5 text-[10px] font-bold ${item.margin >= 60 ? "bg-emerald-100 text-emerald-700" : item.margin >= 40 ? "bg-orange-100 text-orange-700" : "bg-red-100 text-red-700"}`}
                             >
                               {item.margin.toFixed(1)}%
                             </span>

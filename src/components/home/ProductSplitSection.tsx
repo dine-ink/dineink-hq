@@ -60,7 +60,7 @@ export default function ProductSplitSection() {
         {products.map((product) => (
           <div
             key={product.id}
-            className="flex flex-col overflow-hidden rounded-[32px] border border-slate-200 bg-white shadow-sm transition hover:shadow-xl"
+            className="flex flex-col overflow-hidden border border-slate-200 bg-white shadow-sm transition hover:shadow-xl"
           >
             <div className="border-b border-slate-100 bg-gradient-to-br from-red-50 via-white to-rose-50 p-8">
               <div className="flex items-center gap-4">
@@ -80,7 +80,7 @@ export default function ProductSplitSection() {
                 <p className="text-sm font-semibold text-slate-500">
                   {product.kind}
                 </p>
-                <span className="rounded-full border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-[#b10000]">
+                <span className="border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-[#b10000]">
                   {product.badge}
                 </span>
               </div>
